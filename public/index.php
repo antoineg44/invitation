@@ -93,21 +93,22 @@ if (!$autorise) {
             justify-content: space-between;
             align-items: center;
             gap: 20px;
-            padding: 20px 6%;
-            background: white;
+            padding: 2px 6%;
+            background: linear-gradient(135deg, #1e2b2b 0%, #183f31 50%, #587e71 100%);
             border-bottom: 1px solid #e5e7eb;
         }
 
         header strong {
             font-size: 20px;
+            color: #aaa;
         }
 
         main {
-            margin: 50px auto;
+            margin: 5px auto;
         }
 
         .carte {
-            padding: 32px;
+            padding: 0px;
             background: white;
             border-radius: 16px;
             box-shadow: 0 8px 30px rgba(20, 35, 65, .05);
@@ -121,8 +122,8 @@ if (!$autorise) {
         }
 
         p {
-            color: #6b7280;
-            line-height: 1.7;
+            color: #aaa;
+            line-height: 1;
         }
 
         .statut {

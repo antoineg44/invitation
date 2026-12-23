@@ -1,60 +1,12 @@
 <?php
 declare(strict_types=1);
 
-$isHttps = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path' => '/',
-    'secure' => $isHttps,
-    'httponly' => true,
-    'samesite' => 'Lax',
-]);
-session_start();
-
-if (!isset($_SESSION['utilisateur_id'])) {
-    header('Location: ../connexion.php');
-    exit;
-}
-
-require_once '/var/www/compte/config/database.php';
-require_once '/var/www/compte/config/services.php';
-
-try {
-    $autorise = utilisateurAAccesService(
-        $pdo,
-        (int) $_SESSION['utilisateur_id'],
-        'invitation'
-    );
-} catch (Throwable $exception) {
-    error_log('Erreur de vérification des droits invitation : ' . $exception->getMessage());
-    http_response_code(500);
-    exit('Impossible de vérifier vos autorisations.');
-}
-
-if (!$autorise) {
-    http_response_code(403);
-    exit('Accès non autorisé.');
-}
+require_once __DIR__ . '/../../lib/invitation.php';
 
 session_write_close();
 
 try {
-    $cheminConfiguration = '/etc/invitation/database.php';
-    if (!is_readable($cheminConfiguration)) {
-        throw new RuntimeException('Configuration de la base invitation inaccessible.');
-    }
-
-    $configuration = require $cheminConfiguration;
-    $baseInvitation = new PDO(
-        $configuration['dsn'],
-        $configuration['utilisateur'],
-        $configuration['mot_de_passe'],
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
-    );
+    $baseInvitation = connecterBaseInvitation();
     $evenements = $baseInvitation->query(
         "SELECT nom, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
@@ -67,10 +19,6 @@ try {
     exit('Impossible de charger les événements.');
 }
 
-function e(string $valeur): string
-{
-    return htmlspecialchars($valeur, ENT_QUOTES, 'UTF-8');
-}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -100,11 +48,23 @@ function e(string $valeur): string
         dt { font-weight: bold; }
         dd { margin: 0; }
         .vide { color: #6b7280; }
+        .bouton {
+            display: inline-block;
+            margin-bottom: 24px;
+            padding: 11px 15px;
+            border-radius: 8px;
+            background: #172033;
+            color: white;
+            font-weight: bold;
+            text-decoration: none;
+        }
+        .bouton:hover { background: #334155; }
     </style>
 </head>
 <body>
     <main>
         <h1>Événements</h1>
+        <a class="bouton" href="ajouter.php">Ajouter un événement</a>
         <?php if (!$evenements): ?>
             <p class="vide">Aucun événement pour le moment.</p>
         <?php else: ?>

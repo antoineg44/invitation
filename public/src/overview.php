@@ -79,12 +79,19 @@ try {
     $requete->execute(['id' => $id]);
     $jeux = $requete->fetchAll();
 
+    $requete = $baseInvitation->prepare(
+        'SELECT nom, quantite, utilisateur_id FROM materiel WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
+    );
+    $requete->execute(['id' => $id]);
+    $materiels = $requete->fetchAll();
+
     $noms = chargerNomsUtilisateurs($pdo, array_merge(
         $participants,
         [$evenement['createur_id']],
         array_column($messages, 'utilisateur_id'),
         array_column($plats, 'utilisateur_id'),
-        array_column($jeux, 'utilisateur_id')
+        array_column($jeux, 'utilisateur_id'),
+        array_column($materiels, 'utilisateur_id')
     ));
     $types = typesPlats();
     foreach ($plats as $plat) {
@@ -440,6 +447,31 @@ function initialeApercu(string $nom): string
                                         <span class="apport-auteur">Apporté par <?= e($noms[(int) $jeu['utilisateur_id']] ?? 'Compte indisponible') ?></span>
                                     </div>
                                     <span class="badge">Jeu</span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
+
+                <section class="carte" aria-labelledby="titre-materiel">
+                    <div class="carte-entete">
+                        <div>
+                            <span class="etiquette">Derniers ajouts</span>
+                            <h2 id="titre-materiel">Matériel</h2>
+                        </div>
+                        <a class="lien" href="materiel.php?id=<?= $id ?>" aria-label="Voir tout le matériel">Tout voir <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <?php if (!$materiels): ?>
+                        <p class="vide">Aucun matériel pour le moment. <a href="materiel.php?id=<?= $id ?>">Ajouter du matériel</a>.</p>
+                    <?php else: ?>
+                        <ul class="liste">
+                            <?php foreach ($materiels as $materiel): ?>
+                                <li class="apport">
+                                    <div class="apport-info">
+                                        <span class="apport-nom"><?= e($materiel['nom']) ?></span>
+                                        <span class="apport-auteur">Apporté par <?= e($noms[(int) $materiel['utilisateur_id']] ?? 'Compte indisponible') ?></span>
+                                    </div>
+                                    <span class="badge">Quantité : <?= (int) $materiel['quantite'] ?></span>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

@@ -9,6 +9,11 @@ CREATE TABLE IF NOT EXISTS invitation.evenements (
     heure_evenement TIME NOT NULL,
     lieu VARCHAR(255) NOT NULL,
     description_html TEXT DEFAULT NULL,
+    couleur VARCHAR(16) NOT NULL DEFAULT '#183f31',
+    afficher_messages TINYINT(1) NOT NULL DEFAULT 1,
+    afficher_plats TINYINT(1) NOT NULL DEFAULT 1,
+    afficher_jeux TINYINT(1) NOT NULL DEFAULT 1,
+    afficher_materiel TINYINT(1) NOT NULL DEFAULT 1,
     latitude DECIMAL(10,7) DEFAULT NULL,
     longitude DECIMAL(10,7) DEFAULT NULL,
     createur_id BIGINT UNSIGNED NOT NULL,
@@ -78,6 +83,7 @@ CREATE TABLE IF NOT EXISTS invitation.messages (
 ) ENGINE=InnoDB;
 
 
+
 -- temp
 
 ALTER TABLE invitation.evenements
@@ -96,4 +102,10 @@ WHERE couleur IN ('vert', 'bleu', 'bordeaux', 'prune', 'brun');
 
 ALTER TABLE invitation.evenements
     ALTER COLUMN couleur SET DEFAULT '#183f31';
+
+ALTER TABLE invitation.evenements
+    ADD COLUMN afficher_messages TINYINT(1) NOT NULL DEFAULT 1,
+    ADD COLUMN afficher_plats TINYINT(1) NOT NULL DEFAULT 1,
+    ADD COLUMN afficher_jeux TINYINT(1) NOT NULL DEFAULT 1,
+    ADD COLUMN afficher_materiel TINYINT(1) NOT NULL DEFAULT 1;
 

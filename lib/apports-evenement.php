@@ -64,6 +64,8 @@ $elementSelectionne = null;
 try {
     $baseInvitation = connecterBaseInvitation();
     $evenement = chargerEvenementRubrique($baseInvitation, $id, $rubrique, $_SERVER['REQUEST_METHOD'] === 'POST');
+    $couleur = couleurEvenement($evenement['couleur']);
+    $couleurTexte = couleurTextePourFond($couleur);
 
     if ($elementId !== null) {
         $requete = $baseInvitation->prepare(
@@ -223,7 +225,7 @@ try {
     <title><?= e($titrePage) ?> | Invitations</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="theme-evenement" style="--couleur-evenement: <?= e($couleur) ?>; --couleur-texte: <?= e($couleurTexte) ?>">
     <main class="page-secondaire">
         <a class="retour" href="overview.php?id=<?= $id ?>">← Retour à l’événement</a>
         <header class="hero-secondaire">

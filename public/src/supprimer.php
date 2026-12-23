@@ -43,37 +43,23 @@ session_write_close();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Supprimer un événement | Invitations</title>
-    <style>
-        body {
-            margin: 0;
-            padding: 24px;
-            background: #f3f5f9;
-            color: #172033;
-            font-family: Arial, Helvetica, sans-serif;
-        }
-        button {
-            padding: 11px 15px;
-            border: 0;
-            border-radius: 8px;
-            background: #b91c1c;
-            color: white;
-            font: inherit;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        button:hover { background: #991b1b; }
-        a { color: #172033; }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <main>
-        <h1>Supprimer un événement</h1>
+    <main class="page-secondaire">
+        <a class="retour" href="index.php">← Tous les événements</a>
+        <header class="hero-secondaire">
+            <span class="sur-titre">Votre événement</span>
+            <h1>Supprimer un événement</h1>
+        </header>
+        <section class="panneau">
         <p>Voulez-vous vraiment supprimer « <?= e($evenement['nom']) ?> » ?</p>
         <form method="post">
             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
-            <button type="submit">Confirmer la suppression</button>
+            <button class="danger" type="submit">Confirmer la suppression</button>
         </form>
         <p><a href="index.php">Annuler</a></p>
+        </section>
     </main>
 </body>
 </html>

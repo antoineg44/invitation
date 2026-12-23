@@ -149,8 +149,6 @@ function initialeApercu(string $nom): string
         a { color: inherit; }
         .page a:not(.hero a, #carte-lieu a) {
             color: var(--couleur-evenement);
-            background-color: var(--couleur-texte);
-            border-radius: 3px;
         }
         a:focus-visible, button:focus-visible { outline: 3px solid #d27b50; outline-offset: 3px; }
         .page { max-width: 1180px; margin: 0 auto; padding: 32px 28px 64px; }
@@ -287,9 +285,8 @@ function initialeApercu(string $nom): string
             cursor: pointer;
         }
         .bouton:hover { box-shadow: 0 0 0 3px var(--couleur-evenement); }
-        .bouton-secondaire { background: var(--couleur-texte); color: var(--couleur-evenement); }
         .participants { margin-top: 20px; padding-top: 18px; border-top: 1px solid #d8e6d5; }
-        .participants-titre { display: table; margin-bottom: 10px; border-radius: 3px; background: var(--couleur-texte); color: var(--couleur-evenement); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .participants-titre { margin-bottom: 10px; color: var(--couleur-evenement); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
         .personnes { display: flex; flex-wrap: wrap; gap: 7px; max-height: 200px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
         .personnes li { max-width: 100%; padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, .75); color: #385b46; font-size: 12px; overflow-wrap: anywhere; }
         .sans-participant { margin: 0 !important; color: #637a68 !important; font-size: 13px !important; }

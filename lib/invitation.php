@@ -63,6 +63,18 @@ function e(string $valeur): string
     return htmlspecialchars($valeur, ENT_QUOTES, 'UTF-8');
 }
 
+function typesPlats(): array
+{
+    return [
+        'apero' => 'Apéro',
+        'sale' => 'Salé',
+        'sucre' => 'Sucré',
+        'boisson_sans_alcool' => 'Boisson sans alcool',
+        'boisson_avec_alcool' => 'Boisson avec alcool',
+        'autre' => 'Autre',
+    ];
+}
+
 function chargerNomsUtilisateurs(PDO $baseComptes, array $identifiants): array
 {
     $identifiants = array_values(array_unique(array_map('intval', $identifiants)));
@@ -124,7 +136,7 @@ function idEvenement(): int
 function chargerEvenement(PDO $baseInvitation, int $id, int $createurId): array|false
 {
     $requete = $baseInvitation->prepare(
-        'SELECT nom, date_evenement, heure_evenement, lieu
+        'SELECT nom, date_evenement, heure_evenement, lieu, latitude, longitude
          FROM evenements WHERE id = :id AND createur_id = :createur_id'
     );
     $requete->execute(['id' => $id, 'createur_id' => $createurId]);

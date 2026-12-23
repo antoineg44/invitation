@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/couleur.php';
+
 $isHttps = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 
 session_set_cookie_params([
@@ -136,9 +138,38 @@ function idEvenement(): int
 function chargerEvenement(PDO $baseInvitation, int $id, int $createurId): array|false
 {
     $requete = $baseInvitation->prepare(
-        'SELECT nom, date_evenement, heure_evenement, lieu, description_html, latitude, longitude
+        'SELECT nom, date_evenement, heure_evenement, lieu, description_html, couleur, latitude, longitude,
+                afficher_messages, afficher_plats, afficher_jeux, afficher_materiel
          FROM evenements WHERE id = :id AND createur_id = :createur_id'
     );
     $requete->execute(['id' => $id, 'createur_id' => $createurId]);
     return $requete->fetch();
+}
+
+function chargerEvenementRubrique(PDO $baseInvitation, int $id, string $rubrique, bool $verrouiller): array
+{
+    if (!in_array($rubrique, ['afficher_messages', 'afficher_plats', 'afficher_jeux', 'afficher_materiel'], true)) {
+        throw new InvalidArgumentException('Rubrique inconnue.');
+    }
+    if ($verrouiller) {
+        // Empêche une modification après désactivation concurrente de la rubrique.
+        $baseInvitation->beginTransaction();
+    }
+    $requete = $baseInvitation->prepare(
+        'SELECT nom, ' . $rubrique . ' FROM evenements WHERE id = :id' . ($verrouiller ? ' FOR UPDATE' : '')
+    );
+    $requete->execute(['id' => $id]);
+    $evenement = $requete->fetch();
+    if ($evenement === false || (int) $evenement[$rubrique] !== 1) {
+        if ($verrouiller) {
+            $baseInvitation->rollBack();
+        }
+        if ($evenement === false) {
+            http_response_code(404);
+            exit('Événement introuvable.');
+        }
+        http_response_code(403);
+        exit('Cette rubrique est désactivée pour cet événement.');
+    }
+    return $evenement;
 }

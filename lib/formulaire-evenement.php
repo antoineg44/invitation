@@ -36,6 +36,8 @@ if ($modification) {
         $evenement = chargerEvenement($baseInvitation, $id, $utilisateurId);
         if ($evenement !== false) {
             $couleur = couleurEvenement($evenement['couleur']);
+            $couleurTheme = $couleur;
+            $couleurTexteTheme = couleurTextePourFond($couleurTheme);
         }
     } catch (Throwable $exception) {
         error_log('Erreur de chargement d’un événement : ' . $exception->getMessage());
@@ -177,7 +179,7 @@ session_write_close();
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body<?php if ($modification): ?> class="theme-evenement" style="--couleur-evenement: <?= e($couleurTheme) ?>; --couleur-texte: <?= e($couleurTexteTheme) ?>"<?php endif; ?>>
     <main class="page-secondaire">
         <a class="retour" href="index.php">← Tous les événements</a>
         <header class="hero-secondaire">

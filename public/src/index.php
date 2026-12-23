@@ -13,6 +13,7 @@ try {
          FROM evenements
          ORDER BY date_evenement, heure_evenement, id"
     )->fetchAll();
+    $nomsOrganisateurs = chargerNomsUtilisateurs($pdo, array_column($evenements, 'createur_id'));
 } catch (Throwable $exception) {
     error_log('Erreur de chargement des événements : ' . $exception->getMessage());
     http_response_code(500);
@@ -83,6 +84,7 @@ try {
                             <div><dt>Date :</dt><dd><?= e($evenement['date_affichee']) ?></dd></div>
                             <div><dt>Heure :</dt><dd><?= e($evenement['heure_affichee']) ?></dd></div>
                             <div><dt>Lieu :</dt><dd><?= e($evenement['lieu']) ?></dd></div>
+                            <div><dt>Organisateur :</dt><dd><?= e($nomsOrganisateurs[(int) $evenement['createur_id']] ?? 'Compte indisponible') ?></dd></div>
                         </dl>
                         <?php if ((int) $evenement['createur_id'] === $utilisateurId): ?>
                             <div class="actions">

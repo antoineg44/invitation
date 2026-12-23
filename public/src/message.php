@@ -46,13 +46,7 @@ $messageSelectionne = null;
 
 try {
     $baseInvitation = connecterBaseInvitation();
-    $requete = $baseInvitation->prepare('SELECT nom FROM evenements WHERE id = :id');
-    $requete->execute(['id' => $id]);
-    $evenement = $requete->fetch();
-    if ($evenement === false) {
-        http_response_code(404);
-        exit('Événement introuvable.');
-    }
+    $evenement = chargerEvenementRubrique($baseInvitation, $id, 'afficher_messages', $_SERVER['REQUEST_METHOD'] === 'POST');
 
     if ($messageId !== null) {
         $requete = $baseInvitation->prepare(
@@ -66,6 +60,9 @@ try {
         ]);
         $messageSelectionne = $requete->fetch();
         if ($messageSelectionne === false) {
+            if ($baseInvitation->inTransaction()) {
+                $baseInvitation->rollBack();
+            }
             http_response_code(404);
             exit('Message introuvable.');
         }
@@ -84,9 +81,11 @@ try {
                 'utilisateur_id' => $utilisateurId,
             ]);
             if ($requete->rowCount() === 0) {
+                $baseInvitation->rollBack();
                 http_response_code(404);
                 exit('Message introuvable.');
             }
+            $baseInvitation->commit();
             header('Location: message.php?id=' . $id . '#formulaire', true, 303);
             exit;
         }
@@ -97,6 +96,7 @@ try {
         }
 
         if ($erreurs) {
+            $baseInvitation->rollBack();
             http_response_code(422);
         } else {
             $parametres = [
@@ -128,10 +128,12 @@ try {
                     'utilisateur_id' => $utilisateurId,
                 ]);
                 if ($verification->fetch() === false) {
+                    $baseInvitation->rollBack();
                     http_response_code(404);
                     exit('Message introuvable.');
                 }
             }
+            $baseInvitation->commit();
             header('Location: message.php?id=' . $id . '#formulaire', true, 303);
             exit;
         }
@@ -146,6 +148,9 @@ try {
     $messages = $requete->fetchAll();
     $nomsUtilisateurs = chargerNomsUtilisateurs($pdo, array_column($messages, 'utilisateur_id'));
 } catch (Throwable $exception) {
+    if (isset($baseInvitation) && $baseInvitation->inTransaction()) {
+        $baseInvitation->rollBack();
+    }
     error_log('Erreur de gestion des messages : ' . $exception->getMessage());
     http_response_code(500);
     exit('Impossible de charger ou d’enregistrer les messages.');

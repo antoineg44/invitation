@@ -22,11 +22,15 @@ CREATE TABLE IF NOT EXISTS invitation.participants (
         REFERENCES invitation.evenements (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
-
--- À exécuter une seule fois sur une table existante, pendant l'arrêt du site.
--- Les événements existants sont attribués à l'utilisateur 2.
-ALTER TABLE invitation.evenements
-    ADD COLUMN createur_id BIGINT UNSIGNED NOT NULL DEFAULT 2;
-
-ALTER TABLE invitation.evenements
-    ALTER COLUMN createur_id DROP DEFAULT;
+CREATE TABLE IF NOT EXISTS invitation.plats (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    evenement_id INT UNSIGNED NOT NULL,
+    utilisateur_id BIGINT UNSIGNED NOT NULL,
+    nom VARCHAR(255) NOT NULL,
+    type ENUM('apero', 'sale', 'sucre', 'boisson_sans_alcool', 'boisson_avec_alcool', 'autre') NOT NULL,
+    description TEXT NOT NULL,
+    PRIMARY KEY (id),
+    INDEX plats_evenement_type (evenement_id, type),
+    CONSTRAINT plats_evenement_fk FOREIGN KEY (evenement_id)
+        REFERENCES invitation.evenements (id) ON DELETE CASCADE
+) ENGINE=InnoDB;

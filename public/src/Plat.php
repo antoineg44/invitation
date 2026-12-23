@@ -219,6 +219,15 @@ try {
             cursor: pointer;
         }
         button:hover { background: #334155; }
+        dialog {
+            width: min(600px, calc(100% - 32px));
+            max-height: calc(100% - 32px);
+            padding: 24px;
+            border: 0;
+            border-radius: 12px;
+        }
+        dialog:not([open]) { display: none; }
+        dialog::backdrop { background: rgba(23, 32, 51, .5); }
         .danger { background: #b91c1c; }
         .erreurs { padding: 12px 32px; background: #fef2f2; color: #991b1b; border-radius: 8px; }
         .vide { color: #6b7280; }
@@ -244,8 +253,17 @@ try {
                 <p><a href="Plat.php?id=<?= $id ?>">Annuler</a></p>
             </section>
         <?php else: ?>
-            <section>
-                <h2><?= $action === 'modifier' ? 'Modifier' : 'Ajouter' ?> un plat ou une boisson</h2>
+            <?php if ($action === 'modifier'): ?>
+                <section>
+                    <h2>Modifier un plat ou une boisson</h2>
+            <?php else: ?>
+                <form id="ouvrir-ajout" method="get" action="Plat.php">
+                    <input type="hidden" name="id" value="<?= $id ?>">
+                    <button type="submit" name="ajouter" value="1">Ajouter un plat ou une boisson</button>
+                </form>
+                <dialog id="popup-ajout" aria-labelledby="titre-ajout"<?= isset($_GET['ajouter']) || ($action === 'ajouter' && $erreurs) ? ' open' : '' ?>>
+                    <h2 id="titre-ajout">Ajouter un plat ou une boisson</h2>
+            <?php endif; ?>
                 <?php if ($erreurs): ?>
                     <ul class="erreurs" role="alert">
                         <?php foreach ($erreurs as $erreur): ?>
@@ -277,8 +295,11 @@ try {
                 </form>
                 <?php if ($action === 'modifier'): ?>
                     <p><a href="Plat.php?id=<?= $id ?>">Annuler</a></p>
-                <?php endif; ?>
-            </section>
+                </section>
+            <?php else: ?>
+                    <p><a id="fermer-ajout" href="Plat.php?id=<?= $id ?>">Annuler</a></p>
+                </dialog>
+            <?php endif; ?>
         <?php endif; ?>
 
         <section>
@@ -318,5 +339,27 @@ try {
             <?php endif; ?>
         </section>
     </main>
+    <script>
+        const popupAjout = document.getElementById('popup-ajout');
+        const ouvrirAjout = document.getElementById('ouvrir-ajout');
+        const fermerAjout = document.getElementById('fermer-ajout');
+
+        if (popupAjout && ouvrirAjout && fermerAjout && typeof popupAjout.showModal === 'function') {
+            if (popupAjout.open) {
+                popupAjout.close();
+                popupAjout.showModal();
+            }
+            ouvrirAjout.addEventListener('submit', function (event) {
+                event.preventDefault();
+                if (!popupAjout.open) {
+                    popupAjout.showModal();
+                }
+            });
+            fermerAjout.addEventListener('click', function (event) {
+                event.preventDefault();
+                popupAjout.close();
+            });
+        }
+    </script>
 </body>
 </html>

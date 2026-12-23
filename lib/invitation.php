@@ -63,6 +63,29 @@ function e(string $valeur): string
     return htmlspecialchars($valeur, ENT_QUOTES, 'UTF-8');
 }
 
+function chargerNomsUtilisateurs(PDO $baseComptes, array $identifiants): array
+{
+    $identifiants = array_values(array_unique(array_map('intval', $identifiants)));
+    $noms = [];
+
+    foreach (array_chunk($identifiants, 500) as $groupe) {
+        $parametres = implode(',', array_fill(0, count($groupe), '?'));
+        $requete = $baseComptes->prepare(
+            "SELECT id, identifiant FROM utilisateurs WHERE id IN ($parametres)"
+        );
+        $requete->execute($groupe);
+        while ($compte = $requete->fetch(PDO::FETCH_ASSOC)) {
+            $noms[(int) $compte['id']] = $compte['identifiant'];
+        }
+    }
+
+    if (count($noms) !== count($identifiants)) {
+        error_log('Certains comptes associés aux événements sont introuvables.');
+    }
+
+    return $noms;
+}
+
 function jetonCsrf(): string
 {
     $jeton = $_SESSION['csrf_token'] ?? '';

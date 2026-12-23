@@ -32,6 +32,9 @@ sudo install -o root -g www-data -m 0640 init/database.example.php /etc/invitati
 sudo editor /etc/invitation/database.php
 ```
 
+
+sudo -u www-data php -r 'try { $f="/etc/invitation/database.php"; if (!is_readable($f)) throw new RuntimeException("Configuration inaccessible"); $c=require $f; $db=new PDO($c["dsn"], $c["utilisateur"], $c["mot_de_passe"], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); $db->query("SELECT nom, date_evenement, heure_evenement, lieu FROM evenements ORDER BY date_evenement, heure_evenement, id LIMIT 1"); echo "Connexion et table OK\n"; } catch (Throwable $e) { fwrite(STDERR, get_class($e).": ".$e->getMessage()."\n"); exit(1); }'
+
 PHP doit disposer de l'extension PDO MySQL. Le serveur web doit pouvoir lire
 la configuration ; ne pas déposer de mot de passe dans le dépôt Git.
 La liste affiche tous les événements, triés par date puis par heure. Elle est

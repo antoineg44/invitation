@@ -32,7 +32,7 @@ function callbackBase64Url(string $valeur): string
 
 $code = (string) ($_GET['code'] ?? '');
 $state = (string) ($_GET['state'] ?? '');
-$pending = $_SESSION['sso_editeur_pending'] ?? null;
+$pending = $_SESSION['sso_invitation_pending'] ?? null;
 
 if (
     !is_array($pending)
@@ -69,7 +69,7 @@ try {
 
     $requete->execute([
         'code_hash' => hash('sha256', $code),
-        'client_id' => 'editeur',
+        'client_id' => 'invitation',
     ]);
 
     $autorisation = $requete->fetch();
@@ -82,7 +82,7 @@ try {
         )
     ) {
         $pdo->rollBack();
-        unset($_SESSION['sso_editeur_pending']);
+        unset($_SESSION['sso_invitation_pending']);
 
         callbackErreur(400, 'Code SSO invalide, expiré ou déjà utilisé.');
     }
@@ -90,9 +90,9 @@ try {
     $utilisateurId = (int) $autorisation['utilisateur_id'];
 
     // Le droit doit toujours être présent au moment du callback.
-    if (!utilisateurAAccesService($pdo, $utilisateurId, 'editeur')) {
+    if (!utilisateurAAccesService($pdo, $utilisateurId, 'invitation')) {
         $pdo->rollBack();
-        unset($_SESSION['sso_editeur_pending']);
+        unset($_SESSION['sso_invitation_pending']);
 
         callbackErreur(403, 'Accès refusé : ce compte ne dispose pas des droits vidéo.');
     }
@@ -109,7 +109,7 @@ try {
 
     if (!$utilisateur) {
         $pdo->rollBack();
-        unset($_SESSION['sso_editeur_pending']);
+        unset($_SESSION['sso_invitation_pending']);
 
         callbackErreur(403, 'Le compte utilisateur n’existe plus.');
     }
@@ -128,7 +128,7 @@ try {
 
     if ($requete->rowCount() !== 1) {
         $pdo->rollBack();
-        unset($_SESSION['sso_editeur_pending']);
+        unset($_SESSION['sso_invitation_pending']);
 
         callbackErreur(400, 'Ce code SSO a déjà été utilisé.');
     }
@@ -140,7 +140,7 @@ try {
         throw new RuntimeException('Impossible de renouveler la session vidéo.');
     }
 
-    unset($_SESSION['sso_editeur_pending']);
+    unset($_SESSION['sso_invitation_pending']);
 
     $_SESSION['utilisateur_id'] = (int) $utilisateur['id'];
     $_SESSION['utilisateur_identifiant'] = $utilisateur['identifiant'];

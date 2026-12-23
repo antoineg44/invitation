@@ -8,7 +8,7 @@ session_write_close();
 try {
     $baseInvitation = connecterBaseInvitation();
     $evenements = $baseInvitation->query(
-        "SELECT id, createur_id, nom, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
+        "SELECT id, createur_id, nom, latitude, longitude, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements
          ORDER BY date_evenement, heure_evenement, id"
@@ -84,6 +84,9 @@ try {
                             <div><dt>Date :</dt><dd><?= e($evenement['date_affichee']) ?></dd></div>
                             <div><dt>Heure :</dt><dd><?= e($evenement['heure_affichee']) ?></dd></div>
                             <div><dt>Lieu :</dt><dd><?= e($evenement['lieu']) ?></dd></div>
+                            <?php if ($evenement['latitude'] !== null && $evenement['longitude'] !== null): ?>
+                                <div><dt>GPS :</dt><dd><?= e((string) $evenement['latitude']) ?>, <?= e((string) $evenement['longitude']) ?></dd></div>
+                            <?php endif; ?>
                             <div><dt>Organisateur :</dt><dd><?= e($nomsOrganisateurs[(int) $evenement['createur_id']] ?? 'Compte indisponible') ?></dd></div>
                         </dl>
                         <?php if ((int) $evenement['createur_id'] === $utilisateurId): ?>

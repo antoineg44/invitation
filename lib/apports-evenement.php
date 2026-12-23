@@ -5,13 +5,15 @@ require_once __DIR__ . '/invitation.php';
 
 $id = idEvenement();
 $csrfToken = jetonCsrf();
-$page = $gestionJeux ? 'jeu.php' : 'Plat.php';
-$table = $gestionJeux ? 'jeux' : 'plats';
-$titrePage = $gestionJeux ? 'Jeux extérieurs' : 'Plats et boissons';
-$objet = $gestionJeux ? 'un jeu' : 'un plat ou une boisson';
-$introuvable = $gestionJeux ? 'Jeu introuvable.' : 'Plat introuvable.';
+$gestionMateriel = $gestionMateriel ?? false;
+$gestionPlats = !$gestionJeux && !$gestionMateriel;
+$page = $gestionMateriel ? 'materiel.php' : ($gestionJeux ? 'jeu.php' : 'Plat.php');
+$table = $gestionMateriel ? 'materiel' : ($gestionJeux ? 'jeux' : 'plats');
+$titrePage = $gestionMateriel ? 'Matériel' : ($gestionJeux ? 'Jeux extérieurs' : 'Plats et boissons');
+$objet = $gestionMateriel ? 'du matériel' : ($gestionJeux ? 'un jeu' : 'un plat ou une boisson');
+$introuvable = $gestionMateriel ? 'Matériel introuvable.' : ($gestionJeux ? 'Jeu introuvable.' : 'Plat introuvable.');
 $types = typesPlats();
-$filtre = $gestionJeux ? '' : ($_GET['type'] ?? '');
+$filtre = $gestionPlats ? ($_GET['type'] ?? '') : '';
 if (!is_string($filtre) || ($filtre !== '' && !isset($types[$filtre]))) {
     http_response_code(400);
     exit('Type de plat invalide.');
@@ -54,6 +56,7 @@ session_write_close();
 $nom = '';
 $type = '';
 $description = '';
+$quantite = '1';
 $erreurs = [];
 $elementSelectionne = null;
 
@@ -69,7 +72,7 @@ try {
 
     if ($elementId !== null) {
         $requete = $baseInvitation->prepare(
-            'SELECT nom, description' . ($gestionJeux ? '' : ', type') . ' FROM ' . $table . '
+            'SELECT nom, description' . ($gestionPlats ? ', type' : '') . ($gestionMateriel ? ', quantite' : '') . ' FROM ' . $table . '
              WHERE id = :element_id AND evenement_id = :evenement_id AND utilisateur_id = :utilisateur_id'
         );
         $requete->execute([
@@ -83,8 +86,11 @@ try {
             exit($introuvable);
         }
         $nom = $elementSelectionne['nom'];
-        if (!$gestionJeux) {
+        if ($gestionPlats) {
             $type = $elementSelectionne['type'];
+        }
+        if ($gestionMateriel) {
+            $quantite = (string) $elementSelectionne['quantite'];
         }
         $description = $elementSelectionne['description'];
     }
@@ -111,11 +117,23 @@ try {
         $nom = is_string($_POST['nom'] ?? null) ? trim($_POST['nom']) : '';
         $type = is_string($_POST['type'] ?? null) ? $_POST['type'] : '';
         $description = is_string($_POST['description'] ?? null) ? trim($_POST['description']) : '';
+        $quantiteBrute = $_POST['quantite'] ?? '';
+        $quantite = is_string($quantiteBrute) ? trim($quantiteBrute) : '';
         if (preg_match('/\A.{1,255}\z/us', $nom) !== 1) {
             $erreurs[] = 'Le nom doit contenir entre 1 et 255 caractères.';
         }
-        if (!$gestionJeux && !isset($types[$type])) {
+        if ($gestionPlats && !isset($types[$type])) {
             $erreurs[] = 'Veuillez choisir un type valide.';
+        }
+        if ($gestionMateriel) {
+            $quantiteValide = filter_var(
+                $quantite,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1, 'max_range' => 4294967295]]
+            );
+            if ($quantiteValide === false) {
+                $erreurs[] = 'La quantité doit être un nombre entier entre 1 et 4 294 967 295.';
+            }
         }
         if ((isset($_POST['description']) && !is_string($_POST['description']))
             || strlen($description) > 65535 || preg_match('//u', $description) !== 1) {
@@ -130,22 +148,25 @@ try {
                 'evenement_id' => $id,
                 'utilisateur_id' => $utilisateurId,
             ];
-            if (!$gestionJeux) {
+            if ($gestionPlats) {
                 $parametres['type'] = $type;
+            }
+            if ($gestionMateriel) {
+                $parametres['quantite'] = $quantiteValide;
             }
             if ($action === 'modifier') {
                 $requete = $baseInvitation->prepare(
                     'UPDATE ' . $table . ' SET nom = :nom, description = :description'
-                    . ($gestionJeux ? '' : ', type = :type') . '
+                    . ($gestionPlats ? ', type = :type' : '') . ($gestionMateriel ? ', quantite = :quantite' : '') . '
                      WHERE id = :element_id AND evenement_id = :evenement_id AND utilisateur_id = :utilisateur_id'
                 );
                 $parametres['element_id'] = $elementId;
             } else {
                 $requete = $baseInvitation->prepare(
                     'INSERT INTO ' . $table . ' (nom, description, evenement_id, utilisateur_id'
-                    . ($gestionJeux ? '' : ', type') . ')
+                    . ($gestionPlats ? ', type' : '') . ($gestionMateriel ? ', quantite' : '') . ')
                      VALUES (:nom, :description, :evenement_id, :utilisateur_id'
-                    . ($gestionJeux ? '' : ', :type') . ')'
+                    . ($gestionPlats ? ', :type' : '') . ($gestionMateriel ? ', :quantite' : '') . ')'
                 );
             }
             $requete->execute($parametres);
@@ -170,22 +191,22 @@ try {
     }
 
     $sql = 'SELECT id, nom, description, utilisateur_id'
-        . ($gestionJeux ? '' : ', type') . ' FROM ' . $table . ' WHERE evenement_id = :evenement_id';
+        . ($gestionPlats ? ', type' : '') . ($gestionMateriel ? ', quantite' : '') . ' FROM ' . $table . ' WHERE evenement_id = :evenement_id';
     $parametres = ['evenement_id' => $id];
     if ($filtre !== '') {
         $sql .= ' AND type = :type';
         $parametres['type'] = $filtre;
     }
-    $requete = $baseInvitation->prepare($sql . ($gestionJeux ? ' ORDER BY nom, id' : ' ORDER BY type, nom, id'));
+    $requete = $baseInvitation->prepare($sql . ($gestionPlats ? ' ORDER BY type, nom, id' : ' ORDER BY nom, id'));
     $requete->execute($parametres);
     $elements = $requete->fetchAll();
     $nomsUtilisateurs = chargerNomsUtilisateurs($pdo, array_column($elements, 'utilisateur_id'));
 } catch (Throwable $exception) {
     error_log('Erreur de gestion des ' . $table . ' : ' . $exception->getMessage());
     http_response_code(500);
-    exit($gestionJeux
-        ? 'Impossible de charger ou d’enregistrer les jeux.'
-        : 'Impossible de charger ou d’enregistrer les plats et boissons.');
+    exit($gestionMateriel
+        ? 'Impossible de charger ou d’enregistrer le matériel.'
+        : ($gestionJeux ? 'Impossible de charger ou d’enregistrer les jeux.' : 'Impossible de charger ou d’enregistrer les plats et boissons.'));
 }
 ?>
 <!DOCTYPE html>
@@ -288,7 +309,7 @@ try {
                     <label>Nom
                         <input type="text" name="nom" maxlength="255" required value="<?= e($nom) ?>">
                     </label>
-                    <?php if (!$gestionJeux): ?>
+                    <?php if ($gestionPlats): ?>
                         <label>Type
                             <select name="type" required>
                                 <option value="">Choisir un type</option>
@@ -296,6 +317,11 @@ try {
                                     <option value="<?= e($valeur) ?>"<?= $type === $valeur ? ' selected' : '' ?>><?= e($libelle) ?></option>
                                 <?php endforeach; ?>
                             </select>
+                        </label>
+                    <?php endif; ?>
+                    <?php if ($gestionMateriel): ?>
+                        <label>Quantité
+                            <input type="number" name="quantite" min="1" max="4294967295" step="1" required value="<?= e($quantite) ?>">
                         </label>
                     <?php endif; ?>
                     <label>Description
@@ -313,8 +339,8 @@ try {
         <?php endif; ?>
 
         <section>
-            <h2><?= $gestionJeux ? 'Jeux extérieurs' : 'Plats et boissons à apporter' ?></h2>
-            <?php if (!$gestionJeux): ?>
+            <h2><?= $gestionMateriel ? 'Matériel à apporter' : ($gestionJeux ? 'Jeux extérieurs' : 'Plats et boissons à apporter') ?></h2>
+            <?php if ($gestionPlats): ?>
                 <form method="get" action="<?= e($page) ?>">
                     <input type="hidden" name="id" value="<?= $id ?>">
                     <label>Filtrer par type
@@ -330,13 +356,16 @@ try {
                 <p>Les plats et boissons sont triés par type.</p>
             <?php endif; ?>
             <?php if (!$elements): ?>
-                <p class="vide"><?= $gestionJeux ? 'Aucun jeu pour le moment.' : 'Aucun plat ou boisson pour ce type.' ?></p>
+                <p class="vide"><?= $gestionMateriel ? 'Aucun matériel pour le moment.' : ($gestionJeux ? 'Aucun jeu pour le moment.' : 'Aucun plat ou boisson pour ce type.') ?></p>
             <?php else: ?>
                 <?php foreach ($elements as $element): ?>
                     <article>
                         <h3><?= e($element['nom']) ?></h3>
-                        <?php if (!$gestionJeux): ?>
+                        <?php if ($gestionPlats): ?>
                             <p>Type : <?= e($types[$element['type']]) ?></p>
+                        <?php endif; ?>
+                        <?php if ($gestionMateriel): ?>
+                            <p>Quantité : <?= (int) $element['quantite'] ?></p>
                         <?php endif; ?>
                         <p>Apporté par : <?= e($nomsUtilisateurs[(int) $element['utilisateur_id']] ?? 'Compte indisponible') ?></p>
                         <?php if ($element['description'] !== ''): ?>

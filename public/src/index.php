@@ -8,7 +8,7 @@ session_write_close();
 try {
     $baseInvitation = connecterBaseInvitation();
     $evenements = $baseInvitation->query(
-        "SELECT nom, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
+        "SELECT id, createur_id, nom, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements
          ORDER BY date_evenement, heure_evenement, id"
@@ -38,11 +38,15 @@ try {
         h1 { margin: 0 0 24px; }
         .liste { display: grid; gap: 16px; }
         article {
+            position: relative;
             padding: 20px;
             background: white;
             border-radius: 12px;
         }
         h2 { margin: 0 0 16px; font-size: 20px; }
+        h2 a { color: inherit; text-decoration: none; }
+        h2 a:hover { text-decoration: underline; }
+        h2 a::after { content: ''; position: absolute; inset: 0; }
         dl { display: grid; gap: 8px; margin: 0; }
         dl div { display: flex; flex-wrap: wrap; gap: 4px 8px; }
         dt { font-weight: bold; }
@@ -59,6 +63,9 @@ try {
             text-decoration: none;
         }
         .bouton:hover { background: #334155; }
+        .actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+        .actions a { color: #172033; }
+        .actions .supprimer { color: #b91c1c; }
     </style>
 </head>
 <body>
@@ -71,12 +78,18 @@ try {
             <div class="liste">
                 <?php foreach ($evenements as $evenement): ?>
                     <article>
-                        <h2><?= e($evenement['nom']) ?></h2>
+                        <h2><a href="overview.php?id=<?= (int) $evenement['id'] ?>"><?= e($evenement['nom']) ?></a></h2>
                         <dl>
                             <div><dt>Date :</dt><dd><?= e($evenement['date_affichee']) ?></dd></div>
                             <div><dt>Heure :</dt><dd><?= e($evenement['heure_affichee']) ?></dd></div>
                             <div><dt>Lieu :</dt><dd><?= e($evenement['lieu']) ?></dd></div>
                         </dl>
+                        <?php if ((int) $evenement['createur_id'] === $utilisateurId): ?>
+                            <div class="actions">
+                                <a href="modifier.php?id=<?= (int) $evenement['id'] ?>">Modifier</a>
+                                <a class="supprimer" href="supprimer.php?id=<?= (int) $evenement['id'] ?>">Supprimer</a>
+                            </div>
+                        <?php endif; ?>
                     </article>
                 <?php endforeach; ?>
             </div>

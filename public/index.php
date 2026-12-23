@@ -50,7 +50,7 @@ try {
     );
 } catch (Throwable $exception) {
     error_log(
-        'Erreur de vérification des droits vidéo : '
+        'Erreur de vérification des droits invitation : '
         . $exception->getMessage()
     );
 
@@ -72,7 +72,7 @@ if (!$autorise) {
 
     <title>
         <?= $autorise ? 'Accueil' : 'Accès refusé' ?>
-        | Partitions Vidéo
+        | Invitation
     </title>
 
     <style>
@@ -178,7 +178,7 @@ if (!$autorise) {
 <body>
 
 <header>
-    <strong>Partitions Vidéo</strong>
+    <strong>Invitations</strong>
 
     <?php if ($autorise): ?>
 
@@ -214,7 +214,7 @@ if (!$autorise) {
         <?php if ($autorise): ?>
 <iframe
     src="src/index.php"
-    title="Bibliothèque vidéo"
+    title="Service invitation"
     width="100%"
     height="500"
     loading="lazy"
@@ -233,7 +233,7 @@ if (!$autorise) {
 
             <div class="avertissement">
                 Votre compte est bien connecté, mais
-                l'accès au service vidéo ne vous a pas
+                l'accès au service invitation ne vous a pas
                 été accordé.
 
                 Contactez un administrateur pour demander

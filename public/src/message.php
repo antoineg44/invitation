@@ -47,6 +47,8 @@ $messageSelectionne = null;
 try {
     $baseInvitation = connecterBaseInvitation();
     $evenement = chargerEvenementRubrique($baseInvitation, $id, 'afficher_messages', $_SERVER['REQUEST_METHOD'] === 'POST');
+    $couleur = couleurEvenement($evenement['couleur']);
+    $couleurTexte = couleurTextePourFond($couleur);
 
     if ($messageId !== null) {
         $requete = $baseInvitation->prepare(
@@ -164,7 +166,7 @@ try {
     <title>Discussion | Invitations</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="theme-evenement" style="--couleur-evenement: <?= e($couleur) ?>; --couleur-texte: <?= e($couleurTexte) ?>">
     <main class="page-secondaire">
         <a class="retour" href="overview.php?id=<?= $id ?>">← Retour à l’événement</a>
         <header class="hero-secondaire">

@@ -13,6 +13,7 @@ $nom = '';
 $date = '';
 $heure = '';
 $lieu = '';
+$descriptionHtml = '';
 $latitude = '';
 $longitude = '';
 $erreurs = [];
@@ -38,6 +39,7 @@ if ($modification) {
     $date = $evenement['date_evenement'];
     $heure = $evenement['heure_evenement'];
     $lieu = $evenement['lieu'];
+    $descriptionHtml = $evenement['description_html'] ?? '';
     $latitude = $evenement['latitude'] === null ? '' : (string) $evenement['latitude'];
     $longitude = $evenement['longitude'] === null ? '' : (string) $evenement['longitude'];
 }
@@ -47,6 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $date = is_string($_POST['date'] ?? null) ? $_POST['date'] : '';
     $heure = is_string($_POST['heure'] ?? null) ? $_POST['heure'] : '';
     $lieu = is_string($_POST['lieu'] ?? null) ? trim($_POST['lieu']) : '';
+    $descriptionHtmlBrute = $_POST['description_html'] ?? '';
+    $descriptionHtml = is_string($descriptionHtmlBrute) ? $descriptionHtmlBrute : '';
     $latitudeBrute = $_POST['latitude'] ?? '';
     $longitudeBrute = $_POST['longitude'] ?? '';
     $latitude = is_string($latitudeBrute) ? trim($latitudeBrute) : '';
@@ -67,6 +71,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (preg_match('/\A.{1,255}\z/us', $lieu) !== 1) {
         $erreurs[] = 'Le lieu doit contenir entre 1 et 255 caractères.';
     }
+    if (!is_string($descriptionHtmlBrute) || strlen($descriptionHtml) > 65535
+        || preg_match('//u', $descriptionHtml) !== 1) {
+        $erreurs[] = 'La description HTML doit être un texte valide de 65 535 octets maximum.';
+    }
     $coordonnees = is_string($latitudeBrute) && is_string($longitudeBrute)
         ? analyserCoordonnees($latitude, $longitude)
         : false;
@@ -82,17 +90,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $sql = $modification
                 ? 'UPDATE evenements SET nom = :nom, date_evenement = :date_evenement,
-                   heure_evenement = :heure_evenement, lieu = :lieu,
+                   heure_evenement = :heure_evenement, lieu = :lieu, description_html = :description_html,
                    latitude = :latitude, longitude = :longitude
                    WHERE id = :id AND createur_id = :createur_id'
-                : 'INSERT INTO evenements (nom, date_evenement, heure_evenement, lieu, latitude, longitude, createur_id)
-                   VALUES (:nom, :date_evenement, :heure_evenement, :lieu, :latitude, :longitude, :createur_id)';
+                : 'INSERT INTO evenements (nom, date_evenement, heure_evenement, lieu, description_html, latitude, longitude, createur_id)
+                   VALUES (:nom, :date_evenement, :heure_evenement, :lieu, :description_html, :latitude, :longitude, :createur_id)';
             $requete = $baseInvitation->prepare($sql);
             $parametres = [
                 'nom' => $nom,
                 'date_evenement' => $date,
                 'heure_evenement' => $heure,
                 'lieu' => $lieu,
+                'description_html' => $descriptionHtml,
                 'latitude' => $coordonnees[0],
                 'longitude' => $coordonnees[1],
                 'createur_id' => $utilisateurId,
@@ -162,6 +171,10 @@ session_write_close();
             <label>Lieu
                 <input type="text" name="lieu" maxlength="255" required value="<?= e($lieu) ?>">
             </label>
+            <label>Description HTML (facultative)
+                <textarea name="description_html" rows="8"><?= e($descriptionHtml) ?></textarea>
+            </label>
+            <p class="aide">La description s’affiche dans un cadre isolé : scripts, formulaires, ressources et liens externes sont désactivés.</p>
             <fieldset class="coordonnees">
                 <legend>Coordonnées GPS (facultatives)</legend>
                 <p class="aide">Cliquez sur la carte ou saisissez les deux coordonnées en degrés décimaux.</p>

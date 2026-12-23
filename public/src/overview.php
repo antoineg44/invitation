@@ -109,6 +109,10 @@ function initialeApercu(string $nom): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($evenement['nom']) ?> | Invitations</title>
+    <?php if ($evenement['latitude'] !== null && $evenement['longitude'] !== null): ?>
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+              integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+    <?php endif; ?>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -206,6 +210,8 @@ function initialeApercu(string $nom): string
         h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 25px; font-weight: 400; letter-spacing: -.02em; line-height: 1.2; }
         .lien { flex-shrink: 0; color: #22644a; font-size: 13px; font-weight: 700; text-decoration: none; }
         .lien span { margin-left: 3px; }
+        #carte-lieu { height: 260px; border-radius: 12px; }
+        .carte-etat { margin: 12px 0 0; color: #637368; font-size: 13px; }
         .vide { margin: 0; padding: 18px; border: 1px dashed #dbe2d7; border-radius: 12px; color: #637368; font-size: 14px; }
         .vide a { color: #22644a; font-weight: 700; }
         .liste { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
@@ -375,6 +381,21 @@ function initialeApercu(string $nom): string
             </div>
 
             <div class="colonne">
+                <?php if ($evenement['latitude'] !== null && $evenement['longitude'] !== null): ?>
+                    <section class="carte" aria-labelledby="titre-lieu">
+                        <div class="carte-entete">
+                            <div>
+                                <span class="etiquette">Pour vous retrouver</span>
+                                <h2 id="titre-lieu">Lieu de l’événement</h2>
+                            </div>
+                        </div>
+                        <div id="carte-lieu" role="region" aria-label="Carte du lieu de l’événement"
+                             data-latitude="<?= e((string) $evenement['latitude']) ?>"
+                             data-longitude="<?= e((string) $evenement['longitude']) ?>"></div>
+                        <p id="carte-etat" class="carte-etat" role="status">Carte indisponible : consultez le lien OpenStreetMap ci-dessus.</p>
+                    </section>
+                <?php endif; ?>
+
                 <section class="carte" aria-labelledby="titre-plats">
                     <div class="carte-entete">
                         <div>
@@ -427,5 +448,37 @@ function initialeApercu(string $nom): string
             </div>
         </div>
     </main>
+    <?php if ($evenement['latitude'] !== null && $evenement['longitude'] !== null): ?>
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+                integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+        <script>
+            const elementCarte = document.getElementById('carte-lieu');
+            const etatCarte = document.getElementById('carte-etat');
+            if (window.L) {
+                const latitude = Number(elementCarte.dataset.latitude);
+                const longitude = Number(elementCarte.dataset.longitude);
+                const carte = L.map(elementCarte, { scrollWheelZoom: false }).setView([latitude, longitude], 16);
+                const tuiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                });
+                let erreurTuile = false;
+                tuiles.on('loading', () => {
+                    erreurTuile = false;
+                });
+                tuiles.on('tileerror', () => {
+                    erreurTuile = true;
+                    etatCarte.hidden = false;
+                });
+                tuiles.on('load', () => {
+                    if (!erreurTuile) {
+                        etatCarte.hidden = true;
+                    }
+                });
+                tuiles.addTo(carte);
+                L.marker([latitude, longitude], { alt: 'Lieu de l’événement' }).addTo(carte);
+            }
+        </script>
+    <?php endif; ?>
 </body>
 </html>

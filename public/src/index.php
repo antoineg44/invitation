@@ -8,11 +8,15 @@ session_write_close();
 try {
     $baseInvitation = connecterBaseInvitation();
     $evenements = $baseInvitation->query(
-        "SELECT id, createur_id, nom, latitude, longitude, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
+        "SELECT id, createur_id, nom, couleur, latitude, longitude, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements
          ORDER BY date_evenement, heure_evenement, id"
     )->fetchAll();
+    foreach ($evenements as &$evenement) {
+        $evenement['couleur'] = couleurEvenement($evenement['couleur']);
+    }
+    unset($evenement);
     $nomsOrganisateurs = chargerNomsUtilisateurs($pdo, array_column($evenements, 'createur_id'));
 } catch (Throwable $exception) {
     error_log('Erreur de chargement des événements : ' . $exception->getMessage());
@@ -42,7 +46,7 @@ try {
         <?php else: ?>
             <div class="liste-evenements">
                 <?php foreach ($evenements as $evenement): ?>
-                    <article class="element evenement">
+                    <article class="element evenement" style="--couleur-evenement: <?= e($evenement['couleur']) ?>">
                         <h2><a href="overview.php?id=<?= (int) $evenement['id'] ?>"><?= e($evenement['nom']) ?></a></h2>
                         <dl>
                             <div><dt>Date :</dt><dd><?= e($evenement['date_affichee']) ?></dd></div>

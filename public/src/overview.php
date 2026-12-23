@@ -18,7 +18,9 @@ session_write_close();
 try {
     $baseInvitation = connecterBaseInvitation();
     $requete = $baseInvitation->prepare(
-        "SELECT nom, createur_id, description_html, latitude, longitude, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
+        "SELECT nom, createur_id, description_html, couleur, latitude, longitude,
+                afficher_messages, afficher_plats, afficher_jeux, afficher_materiel,
+                DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements WHERE id = :id"
     );
@@ -28,6 +30,8 @@ try {
         http_response_code(404);
         exit('Événement introuvable.');
     }
+    $couleur = couleurEvenement($evenement['couleur']);
+    $couleurTexte = couleurTextePourFond($couleur);
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'participer') {
@@ -59,31 +63,43 @@ try {
     $participants = $requete->fetchAll(PDO::FETCH_COLUMN);
     $participe = in_array($utilisateurId, array_map('intval', $participants), true);
 
-    $requete = $baseInvitation->prepare(
-        "SELECT utilisateur_id, contenu, cree_le,
-                DATE_FORMAT(cree_le, '%d/%m/%Y à %H:%i') AS date_affichee
-         FROM messages WHERE evenement_id = :id ORDER BY cree_le DESC, id DESC LIMIT 3"
-    );
-    $requete->execute(['id' => $id]);
-    $messages = $requete->fetchAll();
+    $messages = [];
+    if ((int) $evenement['afficher_messages'] === 1) {
+        $requete = $baseInvitation->prepare(
+            "SELECT utilisateur_id, contenu, cree_le,
+                    DATE_FORMAT(cree_le, '%d/%m/%Y à %H:%i') AS date_affichee
+             FROM messages WHERE evenement_id = :id ORDER BY cree_le DESC, id DESC LIMIT 3"
+        );
+        $requete->execute(['id' => $id]);
+        $messages = $requete->fetchAll();
+    }
 
-    $requete = $baseInvitation->prepare(
-        'SELECT nom, type, utilisateur_id FROM plats WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
-    );
-    $requete->execute(['id' => $id]);
-    $plats = $requete->fetchAll();
+    $plats = [];
+    if ((int) $evenement['afficher_plats'] === 1) {
+        $requete = $baseInvitation->prepare(
+            'SELECT nom, type, utilisateur_id FROM plats WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
+        );
+        $requete->execute(['id' => $id]);
+        $plats = $requete->fetchAll();
+    }
 
-    $requete = $baseInvitation->prepare(
-        'SELECT nom, utilisateur_id FROM jeux WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
-    );
-    $requete->execute(['id' => $id]);
-    $jeux = $requete->fetchAll();
+    $jeux = [];
+    if ((int) $evenement['afficher_jeux'] === 1) {
+        $requete = $baseInvitation->prepare(
+            'SELECT nom, utilisateur_id FROM jeux WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
+        );
+        $requete->execute(['id' => $id]);
+        $jeux = $requete->fetchAll();
+    }
 
-    $requete = $baseInvitation->prepare(
-        'SELECT nom, quantite, utilisateur_id FROM materiel WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
-    );
-    $requete->execute(['id' => $id]);
-    $materiels = $requete->fetchAll();
+    $materiels = [];
+    if ((int) $evenement['afficher_materiel'] === 1) {
+        $requete = $baseInvitation->prepare(
+            'SELECT nom, quantite, utilisateur_id FROM materiel WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
+        );
+        $requete->execute(['id' => $id]);
+        $materiels = $requete->fetchAll();
+    }
 
     $noms = chargerNomsUtilisateurs($pdo, array_merge(
         $participants,
@@ -152,32 +168,21 @@ function initialeApercu(string $nom): string
             background: #183f31;
             color: #fffdf6;
         }
-        .hero::after {
-            content: '';
-            position: absolute;
-            top: -135px;
-            right: -80px;
-            width: 360px;
-            height: 360px;
-            border: 1px solid rgba(255, 255, 255, .13);
-            border-radius: 50%;
-            box-shadow: 0 0 0 45px rgba(255, 255, 255, .025), 0 0 0 90px rgba(255, 255, 255, .025);
-            pointer-events: none;
-        }
+        .hero a:focus-visible { outline: 3px solid currentColor; }
         .hero-contenu { position: relative; z-index: 1; }
         .hero-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
         .sur-titre {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            color: #c9dbc6;
+            color: inherit;
             font-size: 11px;
             font-weight: 700;
             letter-spacing: .14em;
             text-transform: uppercase;
         }
-        .sur-titre::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #e7af82; }
-        .modifier-evenement { color: #e3eee2; font-size: 13px; font-weight: 700; }
+        .sur-titre::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        .modifier-evenement { color: inherit; font-size: 13px; font-weight: 700; }
         h1, h2, p { margin-top: 0; }
         h1 {
             max-width: 800px;
@@ -189,20 +194,19 @@ function initialeApercu(string $nom): string
             line-height: 1.08;
             overflow-wrap: anywhere;
         }
-        .organisateur { margin-bottom: 30px; color: #d3e2d4; font-size: 15px; overflow-wrap: anywhere; }
-        .organisateur strong { color: #fffdf6; }
+        .organisateur { margin-bottom: 30px; color: inherit; font-size: 15px; overflow-wrap: anywhere; }
         .infos {
             display: grid;
             grid-template-columns: 1fr 1fr 1.6fr;
             gap: 20px;
             margin: 0;
             padding-top: 23px;
-            border-top: 1px solid rgba(255, 255, 255, .18);
+            border-top: 1px solid currentColor;
         }
         .infos div { min-width: 0; }
-        .infos dt { margin-bottom: 6px; color: #b7cdbb; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+        .infos dt { margin-bottom: 6px; color: inherit; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
         .infos dd { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
-        .lien-carte { display: inline-block; margin-top: 7px; color: #e7c2a4; font-size: 12px; font-weight: 400; }
+        .lien-carte { display: inline-block; margin-top: 7px; color: inherit; font-size: 12px; font-weight: 400; }
         .contenu { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; margin-top: 24px; align-items: start; }
         .colonne { display: grid; gap: 22px; min-width: 0; }
         .carte {
@@ -303,7 +307,7 @@ function initialeApercu(string $nom): string
     <main class="page">
         <a class="retour" href="index.php"><span aria-hidden="true">←</span> Tous les événements</a>
 
-        <header class="hero">
+        <header class="hero" style="background-color: <?= e($couleur) ?>; color: <?= e($couleurTexte) ?>">
             <div class="hero-contenu">
                 <div class="hero-entete">
                     <span class="sur-titre">Votre événement</span>
@@ -346,14 +350,13 @@ function initialeApercu(string $nom): string
                         <div class="carte-entete">
                             <div>
                                 <span class="etiquette">À propos</span>
-                                <h2 id="titre-description">Description</h2>
                             </div>
                         </div>
                         <iframe class="description-html" title="Description de l’événement"
                                 sandbox referrerpolicy="no-referrer" srcdoc="<?= e($descriptionIsolee) ?>"></iframe>
-                        <p class="description-note">Les scripts, formulaires, ressources et liens externes sont désactivés dans ce cadre.</p>
                     </section>
                 <?php endif; ?>
+                <?php if ((int) $evenement['afficher_messages'] === 1): ?>
                 <section class="carte" aria-labelledby="titre-discussion">
                     <div class="carte-entete">
                         <div>
@@ -382,6 +385,7 @@ function initialeApercu(string $nom): string
                         </ul>
                     <?php endif; ?>
                 </section>
+                <?php endif; ?>
 
                 <section class="carte presence" aria-labelledby="titre-presence">
                     <div class="carte-entete">
@@ -427,6 +431,7 @@ function initialeApercu(string $nom): string
                     </section>
                 <?php endif; ?>
 
+                <?php if ((int) $evenement['afficher_plats'] === 1): ?>
                 <section class="carte" aria-labelledby="titre-plats">
                     <div class="carte-entete">
                         <div>
@@ -451,7 +456,9 @@ function initialeApercu(string $nom): string
                         </ul>
                     <?php endif; ?>
                 </section>
+                <?php endif; ?>
 
+                <?php if ((int) $evenement['afficher_jeux'] === 1): ?>
                 <section class="carte" aria-labelledby="titre-jeux">
                     <div class="carte-entete">
                         <div>
@@ -476,7 +483,9 @@ function initialeApercu(string $nom): string
                         </ul>
                     <?php endif; ?>
                 </section>
+                <?php endif; ?>
 
+                <?php if ((int) $evenement['afficher_materiel'] === 1): ?>
                 <section class="carte" aria-labelledby="titre-materiel">
                     <div class="carte-entete">
                         <div>
@@ -501,6 +510,7 @@ function initialeApercu(string $nom): string
                         </ul>
                     <?php endif; ?>
                 </section>
+                <?php endif; ?>
             </div>
         </div>
     </main>

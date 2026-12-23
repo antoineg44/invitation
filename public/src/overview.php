@@ -147,6 +147,11 @@ function initialeApercu(string $nom): string
             line-height: 1.5;
         }
         a { color: inherit; }
+        .page a:not(.hero a, #carte-lieu a) {
+            color: var(--couleur-evenement);
+            background-color: var(--couleur-texte);
+            border-radius: 3px;
+        }
         a:focus-visible, button:focus-visible { outline: 3px solid #d27b50; outline-offset: 3px; }
         .page { max-width: 1180px; margin: 0 auto; padding: 32px 28px 64px; }
         .retour {
@@ -154,7 +159,6 @@ function initialeApercu(string $nom): string
             align-items: center;
             gap: 8px;
             margin-bottom: 20px;
-            color: #50665a;
             font-size: 14px;
             font-weight: 700;
             text-decoration: none;
@@ -222,12 +226,12 @@ function initialeApercu(string $nom): string
         .description-note { margin: 12px 0 0; color: #637368; font-size: 12px; }
         .etiquette { display: block; margin-bottom: 5px; color: #a76b4a; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
         h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 25px; font-weight: 400; letter-spacing: -.02em; line-height: 1.2; }
-        .lien { flex-shrink: 0; color: #22644a; font-size: 13px; font-weight: 700; text-decoration: none; }
+        .lien { flex-shrink: 0; font-size: 13px; font-weight: 700; text-decoration: none; }
         .lien span { margin-left: 3px; }
         #carte-lieu { height: 260px; border-radius: 12px; }
         .carte-etat { margin: 12px 0 0; color: #637368; font-size: 13px; }
         .vide { margin: 0; padding: 18px; border: 1px dashed #dbe2d7; border-radius: 12px; color: #637368; font-size: 14px; }
-        .vide a { color: #22644a; font-weight: 700; }
+        .vide a { font-weight: 700; }
         .liste { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
         .message, .apport { min-width: 0; padding: 16px 0; border-top: 1px solid #eef0e9; }
         .message:first-child, .apport:first-child { padding-top: 0; border-top: 0; }
@@ -273,20 +277,19 @@ function initialeApercu(string $nom): string
             align-items: center;
             min-height: 42px;
             padding: 10px 16px;
-            border: 1px solid #235d43;
+            border: 1px solid var(--couleur-evenement);
             border-radius: 10px;
-            background: #235d43;
-            color: white;
+            background: var(--couleur-evenement);
+            color: var(--couleur-texte);
             font: inherit;
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
         }
-        .bouton:hover { background: #184d36; }
-        .bouton-secondaire { background: transparent; color: #235d43; }
-        .bouton-secondaire:hover { background: #dcebd8; }
+        .bouton:hover { box-shadow: 0 0 0 3px var(--couleur-evenement); }
+        .bouton-secondaire { background: var(--couleur-texte); color: var(--couleur-evenement); }
         .participants { margin-top: 20px; padding-top: 18px; border-top: 1px solid #d8e6d5; }
-        .participants-titre { margin-bottom: 10px; color: #52705c; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .participants-titre { display: table; margin-bottom: 10px; border-radius: 3px; background: var(--couleur-texte); color: var(--couleur-evenement); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
         .personnes { display: flex; flex-wrap: wrap; gap: 7px; max-height: 200px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
         .personnes li { max-width: 100%; padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, .75); color: #385b46; font-size: 12px; overflow-wrap: anywhere; }
         .sans-participant { margin: 0 !important; color: #637a68 !important; font-size: 13px !important; }
@@ -303,7 +306,7 @@ function initialeApercu(string $nom): string
         }
     </style>
 </head>
-<body>
+<body style="--couleur-evenement: <?= e($couleur) ?>; --couleur-texte: <?= e($couleurTexte) ?>">
     <main class="page">
         <a class="retour" href="index.php"><span aria-hidden="true">←</span> Tous les événements</a>
 

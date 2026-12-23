@@ -136,7 +136,7 @@ function idEvenement(): int
 function chargerEvenement(PDO $baseInvitation, int $id, int $createurId): array|false
 {
     $requete = $baseInvitation->prepare(
-        'SELECT nom, date_evenement, heure_evenement, lieu, latitude, longitude
+        'SELECT nom, date_evenement, heure_evenement, lieu, description_html, latitude, longitude
          FROM evenements WHERE id = :id AND createur_id = :createur_id'
     );
     $requete->execute(['id' => $id, 'createur_id' => $createurId]);

@@ -82,7 +82,10 @@ if (!$autorise) {
 
         body {
             margin: 0;
-            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
             background: #f3f5f9;
             color: #172033;
             font-family: Arial, Helvetica, sans-serif;
@@ -90,6 +93,8 @@ if (!$autorise) {
 
         header {
             display: flex;
+            flex-shrink: 0;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
             gap: 20px;
@@ -103,18 +108,40 @@ if (!$autorise) {
             color: #aaa;
         }
 
+        header p {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
         main {
-            margin: 5px auto;
+            display: flex;
+            flex: 1 0 160px;
+            min-height: 160px;
+            width: 100%;
+            margin: 5px 0;
         }
 
         .carte {
-            padding: 0px;
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+            overflow: auto;
+            padding: 0;
             background: white;
             border-radius: 16px;
             box-shadow: 0 8px 30px rgba(20, 35, 65, .05);
-            position: absolute;
+        }
+
+        .contenu-invitation {
+            display: block;
+            flex: 1 1 auto;
+            min-height: 0;
             width: 100%;
-            height: 100%;
+            border: 0;
+            border-radius: 12px;
+            background: #f3f5f9;
         }
 
         h1 {
@@ -215,17 +242,9 @@ if (!$autorise) {
         <?php if ($autorise): ?>
 <iframe
     src="src/index.php"
+    class="contenu-invitation"
     title="Service invitation"
-    width="100%"
-    height="500"
     loading="lazy"
-    style="
-        display: block;
-        border: 0;
-        border-radius: 12px;
-        background: #f3f5f9;
-        height: 90%;
-    "
 ></iframe>
 
         <?php else: ?>

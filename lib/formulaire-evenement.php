@@ -131,47 +131,16 @@ session_write_close();
     <title><?= e($titre) ?> | Invitations</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
-    <style>
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            padding: 24px;
-            background: #f3f5f9;
-            color: #172033;
-            font-family: Arial, Helvetica, sans-serif;
-        }
-        main { max-width: 600px; }
-        form { display: grid; gap: 16px; }
-        label { display: grid; gap: 6px; font-weight: bold; }
-        input {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #d9deea;
-            border-radius: 8px;
-            font: inherit;
-        }
-        button {
-            justify-self: start;
-            padding: 11px 15px;
-            border: 0;
-            border-radius: 8px;
-            background: #172033;
-            color: white;
-            font: inherit;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        button:hover { background: #334155; }
-        #carte { height: 300px; border-radius: 8px; }
-        .coordonnees { display: grid; gap: 12px; }
-        .aide { color: #6b7280; font-size: 14px; }
-        .erreurs { padding: 12px 32px; background: #fef2f2; color: #991b1b; border-radius: 8px; }
-        a { color: #172033; }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <main>
-        <h1><?= e($titre) ?></h1>
+    <main class="page-secondaire">
+        <a class="retour" href="index.php">← Tous les événements</a>
+        <header class="hero-secondaire">
+            <span class="sur-titre">Les moments à partager</span>
+            <h1><?= e($titre) ?></h1>
+        </header>
+        <section class="panneau">
         <?php if ($erreurs): ?>
             <ul class="erreurs" role="alert">
                 <?php foreach ($erreurs as $erreur): ?>
@@ -208,7 +177,7 @@ session_write_close();
             </fieldset>
             <button type="submit"><?= e($libelleBouton) ?></button>
         </form>
-        <p><a href="index.php">Retour aux événements</a></p>
+        </section>
     </main>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>

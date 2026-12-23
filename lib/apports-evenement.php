@@ -9,6 +9,7 @@ $gestionMateriel = $gestionMateriel ?? false;
 $gestionPlats = !$gestionJeux && !$gestionMateriel;
 $page = $gestionMateriel ? 'materiel.php' : ($gestionJeux ? 'jeu.php' : 'Plat.php');
 $table = $gestionMateriel ? 'materiel' : ($gestionJeux ? 'jeux' : 'plats');
+$rubrique = $gestionMateriel ? 'afficher_materiel' : ($gestionJeux ? 'afficher_jeux' : 'afficher_plats');
 $titrePage = $gestionMateriel ? 'Matériel' : ($gestionJeux ? 'Jeux extérieurs' : 'Plats et boissons');
 $objet = $gestionMateriel ? 'du matériel' : ($gestionJeux ? 'un jeu' : 'un plat ou une boisson');
 $introuvable = $gestionMateriel ? 'Matériel introuvable.' : ($gestionJeux ? 'Jeu introuvable.' : 'Plat introuvable.');
@@ -62,13 +63,7 @@ $elementSelectionne = null;
 
 try {
     $baseInvitation = connecterBaseInvitation();
-    $requete = $baseInvitation->prepare('SELECT nom FROM evenements WHERE id = :id');
-    $requete->execute(['id' => $id]);
-    $evenement = $requete->fetch();
-    if ($evenement === false) {
-        http_response_code(404);
-        exit('Événement introuvable.');
-    }
+    $evenement = chargerEvenementRubrique($baseInvitation, $id, $rubrique, $_SERVER['REQUEST_METHOD'] === 'POST');
 
     if ($elementId !== null) {
         $requete = $baseInvitation->prepare(
@@ -82,6 +77,9 @@ try {
         ]);
         $elementSelectionne = $requete->fetch();
         if ($elementSelectionne === false) {
+            if ($baseInvitation->inTransaction()) {
+                $baseInvitation->rollBack();
+            }
             http_response_code(404);
             exit($introuvable);
         }
@@ -107,9 +105,11 @@ try {
                 'utilisateur_id' => $utilisateurId,
             ]);
             if ($requete->rowCount() === 0) {
+                $baseInvitation->rollBack();
                 http_response_code(404);
                 exit($introuvable);
             }
+            $baseInvitation->commit();
             header('Location: ' . $page . '?id=' . $id, true, 303);
             exit;
         }
@@ -140,6 +140,7 @@ try {
             $erreurs[] = 'La description doit être un texte valide de 65 535 octets maximum.';
         }
         if ($erreurs) {
+            $baseInvitation->rollBack();
             http_response_code(422);
         } else {
             $parametres = [
@@ -181,10 +182,12 @@ try {
                     'utilisateur_id' => $utilisateurId,
                 ]);
                 if ($verification->fetch() === false) {
+                    $baseInvitation->rollBack();
                     http_response_code(404);
                     exit($introuvable);
                 }
             }
+            $baseInvitation->commit();
             header('Location: ' . $page . '?id=' . $id, true, 303);
             exit;
         }
@@ -202,6 +205,9 @@ try {
     $elements = $requete->fetchAll();
     $nomsUtilisateurs = chargerNomsUtilisateurs($pdo, array_column($elements, 'utilisateur_id'));
 } catch (Throwable $exception) {
+    if (isset($baseInvitation) && $baseInvitation->inTransaction()) {
+        $baseInvitation->rollBack();
+    }
     error_log('Erreur de gestion des ' . $table . ' : ' . $exception->getMessage());
     http_response_code(500);
     exit($gestionMateriel

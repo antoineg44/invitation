@@ -157,62 +157,26 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Discussion | Invitations</title>
-    <style>
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            padding: 24px;
-            background: #f3f5f9;
-            color: #172033;
-            font-family: Arial, Helvetica, sans-serif;
-        }
-        main { max-width: 700px; }
-        section, article { margin: 20px 0; padding: 20px; background: white; border-radius: 12px; }
-        h1, h2 { margin-top: 0; }
-        ol { list-style: none; margin: 0; padding: 0; }
-        .contenu { overflow-wrap: anywhere; }
-        .meta, .vide { color: #6b7280; }
-        .actions { display: flex; flex-wrap: wrap; gap: 16px; }
-        form { display: grid; gap: 12px; }
-        label { display: grid; gap: 6px; font-weight: bold; }
-        textarea {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #d9deea;
-            border-radius: 8px;
-            font: inherit;
-        }
-        button {
-            justify-self: start;
-            padding: 11px 15px;
-            border: 0;
-            border-radius: 8px;
-            background: #172033;
-            color: white;
-            font: inherit;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        button:hover { background: #334155; }
-        .danger { background: #b91c1c; }
-        .erreurs { padding: 12px 32px; background: #fef2f2; color: #991b1b; border-radius: 8px; }
-        a { color: #172033; }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <main>
-        <h1>Discussion : <?= e($evenement['nom']) ?></h1>
-        <p><a href="overview.php?id=<?= $id ?>">Retour à l’événement</a></p>
+    <main class="page-secondaire">
+        <a class="retour" href="overview.php?id=<?= $id ?>">← Retour à l’événement</a>
+        <header class="hero-secondaire">
+            <span class="sur-titre">Les échanges</span>
+            <h1>Discussion</h1>
+            <p><?= e($evenement['nom']) ?></p>
+        </header>
 
-        <section>
+        <section class="panneau">
             <h2>Messages</h2>
             <?php if (!$messages): ?>
                 <p class="vide">Aucun message pour le moment.</p>
             <?php else: ?>
-                <ol>
+                <ol class="messages">
                     <?php foreach ($messages as $message): ?>
                         <li>
-                            <article>
+                            <article class="element">
                                 <p>
                                     <strong><?= e($nomsUtilisateurs[(int) $message['utilisateur_id']] ?? 'Compte indisponible') ?></strong>
                                     <span class="meta">
@@ -234,7 +198,7 @@ try {
             <?php endif; ?>
         </section>
 
-        <section id="formulaire">
+        <section id="formulaire" class="panneau">
             <?php if ($action === 'supprimer' && $messageSelectionne !== null): ?>
                 <h2>Supprimer le message</h2>
                 <p>Voulez-vous vraiment supprimer ce message ?</p>

@@ -14,6 +14,14 @@ $date = '';
 $heure = '';
 $lieu = '';
 $descriptionHtml = '';
+$couleur = '#183f31';
+$rubriques = [
+    'afficher_messages' => 'Messages',
+    'afficher_plats' => 'Plats et boissons',
+    'afficher_jeux' => 'Jeux extérieurs',
+    'afficher_materiel' => 'Matériel',
+];
+$affichages = array_fill_keys(array_keys($rubriques), true);
 $latitude = '';
 $longitude = '';
 $erreurs = [];
@@ -26,6 +34,9 @@ if ($modification) {
     try {
         $baseInvitation = connecterBaseInvitation();
         $evenement = chargerEvenement($baseInvitation, $id, $utilisateurId);
+        if ($evenement !== false) {
+            $couleur = couleurEvenement($evenement['couleur']);
+        }
     } catch (Throwable $exception) {
         error_log('Erreur de chargement d’un événement : ' . $exception->getMessage());
         http_response_code(500);
@@ -40,6 +51,9 @@ if ($modification) {
     $heure = $evenement['heure_evenement'];
     $lieu = $evenement['lieu'];
     $descriptionHtml = $evenement['description_html'] ?? '';
+    foreach ($rubriques as $champ => $libelle) {
+        $affichages[$champ] = (int) $evenement[$champ] === 1;
+    }
     $latitude = $evenement['latitude'] === null ? '' : (string) $evenement['latitude'];
     $longitude = $evenement['longitude'] === null ? '' : (string) $evenement['longitude'];
 }
@@ -51,10 +65,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $lieu = is_string($_POST['lieu'] ?? null) ? trim($_POST['lieu']) : '';
     $descriptionHtmlBrute = $_POST['description_html'] ?? '';
     $descriptionHtml = is_string($descriptionHtmlBrute) ? $descriptionHtmlBrute : '';
+    $couleur = is_string($_POST['couleur'] ?? null) ? trim($_POST['couleur']) : '';
     $latitudeBrute = $_POST['latitude'] ?? '';
     $longitudeBrute = $_POST['longitude'] ?? '';
     $latitude = is_string($latitudeBrute) ? trim($latitudeBrute) : '';
     $longitude = is_string($longitudeBrute) ? trim($longitudeBrute) : '';
+
+    foreach ($rubriques as $champ => $libelle) {
+        $affichages[$champ] = array_key_exists($champ, $_POST);
+        if ($affichages[$champ] && $_POST[$champ] !== '1') {
+            $erreurs[] = 'Le réglage de la rubrique « ' . $libelle . ' » est invalide.';
+        }
+    }
 
     if (preg_match('/\A.{1,255}\z/us', $nom) !== 1) {
         $erreurs[] = 'Le nom doit contenir entre 1 et 255 caractères.';
@@ -75,6 +97,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         || preg_match('//u', $descriptionHtml) !== 1) {
         $erreurs[] = 'La description HTML doit être un texte valide de 65 535 octets maximum.';
     }
+    if (!estCouleurHex($couleur)) {
+        $erreurs[] = 'Saisissez une couleur hexadécimale valide, par exemple #eeffee.';
+    } else {
+        $couleur = strtolower($couleur);
+    }
     $coordonnees = is_string($latitudeBrute) && is_string($longitudeBrute)
         ? analyserCoordonnees($latitude, $longitude)
         : false;
@@ -90,11 +117,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $sql = $modification
                 ? 'UPDATE evenements SET nom = :nom, date_evenement = :date_evenement,
-                   heure_evenement = :heure_evenement, lieu = :lieu, description_html = :description_html,
-                   latitude = :latitude, longitude = :longitude
+                   heure_evenement = :heure_evenement, lieu = :lieu, description_html = :description_html, couleur = :couleur,
+                   latitude = :latitude, longitude = :longitude, afficher_messages = :afficher_messages,
+                   afficher_plats = :afficher_plats, afficher_jeux = :afficher_jeux, afficher_materiel = :afficher_materiel
                    WHERE id = :id AND createur_id = :createur_id'
-                : 'INSERT INTO evenements (nom, date_evenement, heure_evenement, lieu, description_html, latitude, longitude, createur_id)
-                   VALUES (:nom, :date_evenement, :heure_evenement, :lieu, :description_html, :latitude, :longitude, :createur_id)';
+                : 'INSERT INTO evenements (nom, date_evenement, heure_evenement, lieu, description_html, couleur, latitude, longitude,
+                   afficher_messages, afficher_plats, afficher_jeux, afficher_materiel, createur_id)
+                   VALUES (:nom, :date_evenement, :heure_evenement, :lieu, :description_html, :couleur, :latitude, :longitude,
+                   :afficher_messages, :afficher_plats, :afficher_jeux, :afficher_materiel, :createur_id)';
             $requete = $baseInvitation->prepare($sql);
             $parametres = [
                 'nom' => $nom,
@@ -102,8 +132,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'heure_evenement' => $heure,
                 'lieu' => $lieu,
                 'description_html' => $descriptionHtml,
+                'couleur' => $couleur,
                 'latitude' => $coordonnees[0],
                 'longitude' => $coordonnees[1],
+                'afficher_messages' => (int) $affichages['afficher_messages'],
+                'afficher_plats' => (int) $affichages['afficher_plats'],
+                'afficher_jeux' => (int) $affichages['afficher_jeux'],
+                'afficher_materiel' => (int) $affichages['afficher_materiel'],
                 'createur_id' => $utilisateurId,
             ];
             if ($modification) {
@@ -171,10 +206,27 @@ session_write_close();
             <label>Lieu
                 <input type="text" name="lieu" maxlength="255" required value="<?= e($lieu) ?>">
             </label>
+            <label>Couleur de l’événement (format #rrggbb)
+                <input id="couleur" type="text" name="couleur" pattern="#[0-9a-fA-F]{6}"
+                       maxlength="7" required value="<?= e($couleur) ?>" placeholder="#eeffee">
+            </label>
+            <label id="selecteur-couleur-label" hidden>Choisir une couleur
+                <input id="selecteur-couleur" type="color" value="<?= e(estCouleurHex($couleur) ? $couleur : '#183f31') ?>">
+            </label>
             <label>Description HTML (facultative)
                 <textarea name="description_html" rows="8"><?= e($descriptionHtml) ?></textarea>
             </label>
             <p class="aide">La description s’affiche dans un cadre isolé : scripts, formulaires, ressources et liens externes sont désactivés.</p>
+            <fieldset class="rubriques">
+                <legend>Rubriques de l’événement</legend>
+                <p class="aide">Les rubriques désactivées ne sont pas accessibles, mais leurs données sont conservées.</p>
+                <?php foreach ($rubriques as $champ => $libelle): ?>
+                    <label>
+                        <input type="checkbox" name="<?= e($champ) ?>" value="1"<?= $affichages[$champ] ? ' checked' : '' ?>>
+                        <?= e($libelle) ?>
+                    </label>
+                <?php endforeach; ?>
+            </fieldset>
             <fieldset class="coordonnees">
                 <legend>Coordonnées GPS (facultatives)</legend>
                 <p class="aide">Cliquez sur la carte ou saisissez les deux coordonnées en degrés décimaux.</p>
@@ -195,5 +247,20 @@ session_write_close();
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
     <script src="carte-evenement.js"></script>
+    <script>
+        const champCouleur = document.getElementById('couleur');
+        const selecteurCouleur = document.getElementById('selecteur-couleur');
+        if (selecteurCouleur.type === 'color') {
+            document.getElementById('selecteur-couleur-label').hidden = false;
+            selecteurCouleur.addEventListener('input', () => {
+                champCouleur.value = selecteurCouleur.value;
+            });
+            champCouleur.addEventListener('input', () => {
+                if (/^#[0-9a-f]{6}$/i.test(champCouleur.value)) {
+                    selecteurCouleur.value = champCouleur.value;
+                }
+            });
+        }
+    </script>
 </body>
 </html>

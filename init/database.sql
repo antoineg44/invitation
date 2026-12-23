@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS invitation.evenements (
     date_evenement DATE NOT NULL,
     heure_evenement TIME NOT NULL,
     lieu VARCHAR(255) NOT NULL,
+    description_html TEXT DEFAULT NULL,
     latitude DECIMAL(10,7) DEFAULT NULL,
     longitude DECIMAL(10,7) DEFAULT NULL,
     createur_id BIGINT UNSIGNED NOT NULL,
@@ -75,3 +76,8 @@ CREATE TABLE IF NOT EXISTS invitation.messages (
     CONSTRAINT messages_evenement_fk FOREIGN KEY (evenement_id)
         REFERENCES invitation.evenements (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+
+-- temp
+ALTER TABLE invitation.evenements
+    ADD COLUMN description_html TEXT DEFAULT NULL;

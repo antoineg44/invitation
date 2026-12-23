@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS invitation.evenements (
     date_evenement DATE NOT NULL,
     heure_evenement TIME NOT NULL,
     lieu VARCHAR(255) NOT NULL,
+    latitude DECIMAL(10,7) DEFAULT NULL,
+    longitude DECIMAL(10,7) DEFAULT NULL,
     createur_id BIGINT UNSIGNED NOT NULL,
     PRIMARY KEY (id),
     INDEX evenements_date_heure (date_evenement, heure_evenement)
@@ -34,3 +36,35 @@ CREATE TABLE IF NOT EXISTS invitation.plats (
     CONSTRAINT plats_evenement_fk FOREIGN KEY (evenement_id)
         REFERENCES invitation.evenements (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS invitation.jeux (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    evenement_id INT UNSIGNED NOT NULL,
+    utilisateur_id BIGINT UNSIGNED NOT NULL,
+    nom VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    PRIMARY KEY (id),
+    INDEX jeux_evenement (evenement_id),
+    CONSTRAINT jeux_evenement_fk FOREIGN KEY (evenement_id)
+        REFERENCES invitation.evenements (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS invitation.messages (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    evenement_id INT UNSIGNED NOT NULL,
+    utilisateur_id BIGINT UNSIGNED NOT NULL,
+    contenu TEXT NOT NULL,
+    cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modifie_le DATETIME DEFAULT NULL,
+    PRIMARY KEY (id),
+    INDEX messages_evenement_date (evenement_id, cree_le, id),
+    CONSTRAINT messages_evenement_fk FOREIGN KEY (evenement_id)
+        REFERENCES invitation.evenements (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
+
+-- tempory, to removed :
+ALTER TABLE invitation.evenements
+    ADD COLUMN latitude DECIMAL(10,7) DEFAULT NULL,
+    ADD COLUMN longitude DECIMAL(10,7) DEFAULT NULL;

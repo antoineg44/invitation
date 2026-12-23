@@ -18,7 +18,7 @@ session_write_close();
 try {
     $baseInvitation = connecterBaseInvitation();
     $requete = $baseInvitation->prepare(
-        "SELECT nom, createur_id, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
+        "SELECT nom, createur_id, latitude, longitude, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements WHERE id = :id"
     );
@@ -59,11 +59,48 @@ try {
     $participants = $requete->fetchAll(PDO::FETCH_COLUMN);
     $participe = in_array($utilisateurId, array_map('intval', $participants), true);
 
-    $noms = chargerNomsUtilisateurs($pdo, array_merge($participants, [$evenement['createur_id']]));
+    $requete = $baseInvitation->prepare(
+        "SELECT utilisateur_id, contenu, cree_le,
+                DATE_FORMAT(cree_le, '%d/%m/%Y à %H:%i') AS date_affichee
+         FROM messages WHERE evenement_id = :id ORDER BY cree_le DESC, id DESC LIMIT 3"
+    );
+    $requete->execute(['id' => $id]);
+    $messages = $requete->fetchAll();
+
+    $requete = $baseInvitation->prepare(
+        'SELECT nom, type, utilisateur_id FROM plats WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
+    );
+    $requete->execute(['id' => $id]);
+    $plats = $requete->fetchAll();
+
+    $requete = $baseInvitation->prepare(
+        'SELECT nom, utilisateur_id FROM jeux WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
+    );
+    $requete->execute(['id' => $id]);
+    $jeux = $requete->fetchAll();
+
+    $noms = chargerNomsUtilisateurs($pdo, array_merge(
+        $participants,
+        [$evenement['createur_id']],
+        array_column($messages, 'utilisateur_id'),
+        array_column($plats, 'utilisateur_id'),
+        array_column($jeux, 'utilisateur_id')
+    ));
+    $types = typesPlats();
+    foreach ($plats as $plat) {
+        if (!isset($types[$plat['type']])) {
+            error_log('Type de plat inconnu dans l’aperçu de l’événement ' . $id . '.');
+        }
+    }
 } catch (Throwable $exception) {
-    error_log('Erreur de gestion des participants : ' . $exception->getMessage());
+    error_log('Erreur de chargement de l’événement : ' . $exception->getMessage());
     http_response_code(500);
-    exit('Impossible de charger ou de modifier la participation à cet événement.');
+    exit('Impossible de charger l’événement ou de modifier votre participation.');
+}
+
+function initialeApercu(string $nom): string
+{
+    return preg_match('/\A./us', $nom, $caractere) === 1 ? strtoupper($caractere[0]) : '?';
 }
 ?>
 <!DOCTYPE html>
@@ -76,64 +113,319 @@ try {
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            padding: 24px;
-            background: #f3f5f9;
-            color: #172033;
+            background: #f4f3ed;
+            color: #20342c;
             font-family: Arial, Helvetica, sans-serif;
+            line-height: 1.5;
         }
-        main { max-width: 700px; }
-        section { margin: 24px 0; padding: 20px; background: white; border-radius: 12px; }
-        h1, h2 { margin-top: 0; }
-        dl { display: grid; gap: 8px; margin: 0; }
-        dl div { display: flex; flex-wrap: wrap; gap: 4px 8px; }
-        dt { font-weight: bold; }
-        dd { margin: 0; }
-        .vide { color: #6b7280; }
-        a { color: #172033; }
-        button {
-            padding: 11px 15px;
-            border: 0;
-            border-radius: 8px;
-            background: #172033;
+        a { color: inherit; }
+        a:focus-visible, button:focus-visible { outline: 3px solid #d27b50; outline-offset: 3px; }
+        .page { max-width: 1180px; margin: 0 auto; padding: 32px 28px 64px; }
+        .retour {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+            color: #50665a;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .retour:hover, .lien:hover { text-decoration: underline; }
+        .hero {
+            position: relative;
+            overflow: hidden;
+            padding: 38px 42px 32px;
+            border-radius: 24px;
+            background: #183f31;
+            color: #fffdf6;
+        }
+        .hero::after {
+            content: '';
+            position: absolute;
+            top: -135px;
+            right: -80px;
+            width: 360px;
+            height: 360px;
+            border: 1px solid rgba(255, 255, 255, .13);
+            border-radius: 50%;
+            box-shadow: 0 0 0 45px rgba(255, 255, 255, .025), 0 0 0 90px rgba(255, 255, 255, .025);
+            pointer-events: none;
+        }
+        .hero-contenu { position: relative; z-index: 1; }
+        .hero-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        .sur-titre {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #c9dbc6;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+        }
+        .sur-titre::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #e7af82; }
+        .modifier-evenement { color: #e3eee2; font-size: 13px; font-weight: 700; }
+        h1, h2, p { margin-top: 0; }
+        h1 {
+            max-width: 800px;
+            margin: 20px 0 8px;
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: clamp(32px, 5vw, 56px);
+            font-weight: 400;
+            letter-spacing: -.035em;
+            line-height: 1.08;
+            overflow-wrap: anywhere;
+        }
+        .organisateur { margin-bottom: 30px; color: #d3e2d4; font-size: 15px; overflow-wrap: anywhere; }
+        .organisateur strong { color: #fffdf6; }
+        .infos {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.6fr;
+            gap: 20px;
+            margin: 0;
+            padding-top: 23px;
+            border-top: 1px solid rgba(255, 255, 255, .18);
+        }
+        .infos div { min-width: 0; }
+        .infos dt { margin-bottom: 6px; color: #b7cdbb; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+        .infos dd { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+        .lien-carte { display: inline-block; margin-top: 7px; color: #e7c2a4; font-size: 12px; font-weight: 400; }
+        .contenu { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; margin-top: 24px; align-items: start; }
+        .colonne { display: grid; gap: 22px; min-width: 0; }
+        .carte {
+            min-width: 0;
+            padding: 26px;
+            border: 1px solid #e6e9df;
+            border-radius: 20px;
+            background: #fffefa;
+            box-shadow: 0 8px 26px rgba(27, 55, 37, .04);
+        }
+        .carte-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
+        .etiquette { display: block; margin-bottom: 5px; color: #a76b4a; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+        h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 25px; font-weight: 400; letter-spacing: -.02em; line-height: 1.2; }
+        .lien { flex-shrink: 0; color: #22644a; font-size: 13px; font-weight: 700; text-decoration: none; }
+        .lien span { margin-left: 3px; }
+        .vide { margin: 0; padding: 18px; border: 1px dashed #dbe2d7; border-radius: 12px; color: #637368; font-size: 14px; }
+        .vide a { color: #22644a; font-weight: 700; }
+        .liste { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+        .message, .apport { min-width: 0; padding: 16px 0; border-top: 1px solid #eef0e9; }
+        .message:first-child, .apport:first-child { padding-top: 0; border-top: 0; }
+        .message:last-child, .apport:last-child { padding-bottom: 0; }
+        .message { display: flex; gap: 12px; }
+        .avatar {
+            display: grid;
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            place-items: center;
+            border-radius: 12px;
+            background: #e5eee3;
+            color: #245c43;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .message-corps { min-width: 0; flex: 1; }
+        .message-entete { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; }
+        .auteur { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+        .date { color: #78867b; font-size: 12px; }
+        .extrait {
+            display: -webkit-box;
+            overflow: hidden;
+            margin: 7px 0 0;
+            color: #53645a;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+        }
+        .apport { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .apport-info { min-width: 0; }
+        .apport-nom { display: block; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+        .apport-auteur { display: block; margin-top: 3px; color: #7a887d; font-size: 12px; overflow-wrap: anywhere; }
+        .badge { display: inline-block; flex-shrink: 0; max-width: 48%; padding: 5px 9px; border-radius: 8px; background: #f6eee5; color: #915e40; font-size: 11px; font-weight: 700; text-align: center; }
+        .presence { background: #edf4e9; border-color: #e1ecdc; }
+        .presence .carte-entete { margin-bottom: 12px; }
+        .presence p { margin-bottom: 16px; color: #526b59; font-size: 14px; }
+        .bouton {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 42px;
+            padding: 10px 16px;
+            border: 1px solid #235d43;
+            border-radius: 10px;
+            background: #235d43;
             color: white;
             font: inherit;
-            font-weight: bold;
+            font-size: 13px;
+            font-weight: 700;
             cursor: pointer;
         }
-        button:hover { background: #334155; }
+        .bouton:hover { background: #184d36; }
+        .bouton-secondaire { background: transparent; color: #235d43; }
+        .bouton-secondaire:hover { background: #dcebd8; }
+        .participants { margin-top: 20px; padding-top: 18px; border-top: 1px solid #d8e6d5; }
+        .participants-titre { margin-bottom: 10px; color: #52705c; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .personnes { display: flex; flex-wrap: wrap; gap: 7px; max-height: 200px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+        .personnes li { max-width: 100%; padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, .75); color: #385b46; font-size: 12px; overflow-wrap: anywhere; }
+        .sans-participant { margin: 0 !important; color: #637a68 !important; font-size: 13px !important; }
+        @media (max-width: 760px) {
+            .page { padding: 22px 18px 48px; }
+            .hero { padding: 28px; }
+            .contenu { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 480px) {
+            .hero { padding: 24px; border-radius: 18px; }
+            .infos { grid-template-columns: 1fr 1fr; }
+            .infos div:last-child { grid-column: 1 / -1; }
+            .carte { padding: 21px; }
+        }
     </style>
 </head>
 <body>
-    <main>
-        <h1><?= e($evenement['nom']) ?></h1>
-        <section>
-            <dl>
-                <div><dt>Date :</dt><dd><?= e($evenement['date_affichee']) ?></dd></div>
-                <div><dt>Heure :</dt><dd><?= e($evenement['heure_affichee']) ?></dd></div>
-                <div><dt>Lieu :</dt><dd><?= e($evenement['lieu']) ?></dd></div>
-                <div><dt>Organisateur :</dt><dd><?= e($noms[(int) $evenement['createur_id']] ?? 'Compte indisponible') ?></dd></div>
-            </dl>
-        </section>
-        <p><a href="Plat.php?id=<?= $id ?>">Plats et boissons à apporter</a></p>
-        <section>
-            <h2>Participants</h2>
-            <p><?= $participe ? 'Vous participez à cet événement.' : 'Vous ne participez pas à cet événement.' ?></p>
-            <form method="post">
-                <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
-                <input type="hidden" name="action" value="<?= $participe ? 'desister' : 'participer' ?>">
-                <button type="submit"><?= $participe ? 'Je ne participe plus' : 'Je participe' ?></button>
-            </form>
-            <?php if (!$participants): ?>
-                <p class="vide">Aucun participant pour le moment.</p>
-            <?php else: ?>
-                <ul>
-                    <?php foreach ($participants as $participantId): ?>
-                        <li><?= e($noms[(int) $participantId] ?? 'Compte indisponible') ?></li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-        </section>
-        <p><a href="index.php">Retour aux événements</a></p>
+    <main class="page">
+        <a class="retour" href="index.php"><span aria-hidden="true">←</span> Tous les événements</a>
+
+        <header class="hero">
+            <div class="hero-contenu">
+                <div class="hero-entete">
+                    <span class="sur-titre">Votre événement</span>
+                    <?php if ((int) $evenement['createur_id'] === $utilisateurId): ?>
+                        <a class="modifier-evenement" href="modifier.php?id=<?= $id ?>">Modifier l’événement</a>
+                    <?php endif; ?>
+                </div>
+                <h1><?= e($evenement['nom']) ?></h1>
+                <p class="organisateur">Organisé par <strong><?= e($noms[(int) $evenement['createur_id']] ?? 'Compte indisponible') ?></strong></p>
+                <dl class="infos">
+                    <div><dt>Date</dt><dd><?= e($evenement['date_affichee']) ?></dd></div>
+                    <div><dt>Heure</dt><dd><?= e($evenement['heure_affichee']) ?></dd></div>
+                    <div>
+                        <dt>Lieu</dt>
+                        <dd><?= e($evenement['lieu']) ?></dd>
+                        <?php if ($evenement['latitude'] !== null && $evenement['longitude'] !== null): ?>
+                            <dd>
+                                <a class="lien-carte" href="https://www.openstreetmap.org/?mlat=<?= rawurlencode((string) $evenement['latitude']) ?>&amp;mlon=<?= rawurlencode((string) $evenement['longitude']) ?>#map=16/<?= rawurlencode((string) $evenement['latitude']) ?>/<?= rawurlencode((string) $evenement['longitude']) ?>" target="_blank" rel="noopener noreferrer">
+                                    <?= e((string) $evenement['latitude']) ?>, <?= e((string) $evenement['longitude']) ?> · Voir sur OpenStreetMap ↗
+                                </a>
+                            </dd>
+                        <?php endif; ?>
+                    </div>
+                </dl>
+            </div>
+        </header>
+
+        <div class="contenu">
+            <div class="colonne">
+                <section class="carte" aria-labelledby="titre-discussion">
+                    <div class="carte-entete">
+                        <div>
+                            <span class="etiquette">Derniers échanges</span>
+                            <h2 id="titre-discussion">Discussion</h2>
+                        </div>
+                        <a class="lien" href="message.php?id=<?= $id ?>">Tous les messages <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <?php if (!$messages): ?>
+                        <p class="vide">Pas encore de message. <a href="message.php?id=<?= $id ?>#formulaire">Lancez la discussion</a>.</p>
+                    <?php else: ?>
+                        <ul class="liste">
+                            <?php foreach ($messages as $message): ?>
+                                <?php $auteur = $noms[(int) $message['utilisateur_id']] ?? 'Compte indisponible'; ?>
+                                <li class="message">
+                                    <span class="avatar" aria-hidden="true"><?= e(initialeApercu($auteur)) ?></span>
+                                    <div class="message-corps">
+                                        <div class="message-entete">
+                                            <span class="auteur"><?= e($auteur) ?></span>
+                                            <time class="date" datetime="<?= e(str_replace(' ', 'T', $message['cree_le'])) ?>"><?= e($message['date_affichee']) ?></time>
+                                        </div>
+                                        <p class="extrait"><?= nl2br(e($message['contenu'])) ?></p>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
+
+                <section class="carte presence" aria-labelledby="titre-presence">
+                    <div class="carte-entete">
+                        <div>
+                            <span class="etiquette">On se retrouve ?</span>
+                            <h2 id="titre-presence">Votre présence</h2>
+                        </div>
+                    </div>
+                    <p><?= $participe ? 'Vous participez à cet événement.' : 'Vous ne participez pas encore à cet événement.' ?></p>
+                    <form method="post">
+                        <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="action" value="<?= $participe ? 'desister' : 'participer' ?>">
+                        <button class="bouton<?= $participe ? ' bouton-secondaire' : '' ?>" type="submit"><?= $participe ? 'Je ne participe plus' : 'Je participe' ?></button>
+                    </form>
+                    <div class="participants">
+                        <div class="participants-titre"><?= count($participants) ?> participant<?= count($participants) > 1 ? 's' : '' ?></div>
+                        <?php if (!$participants): ?>
+                            <p class="sans-participant">Personne pour le moment.</p>
+                        <?php else: ?>
+                            <ul class="personnes">
+                                <?php foreach ($participants as $participantId): ?>
+                                    <li><?= e($noms[(int) $participantId] ?? 'Compte indisponible') ?><?= (int) $participantId === $utilisateurId ? ' (vous)' : '' ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </div>
+                </section>
+            </div>
+
+            <div class="colonne">
+                <section class="carte" aria-labelledby="titre-plats">
+                    <div class="carte-entete">
+                        <div>
+                            <span class="etiquette">Derniers ajouts</span>
+                            <h2 id="titre-plats">Plats &amp; boissons</h2>
+                        </div>
+                        <a class="lien" href="Plat.php?id=<?= $id ?>" aria-label="Voir tous les plats et boissons">Tout voir <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <?php if (!$plats): ?>
+                        <p class="vide">Rien de prévu pour le moment. <a href="Plat.php?id=<?= $id ?>">Ajouter un plat ou une boisson</a>.</p>
+                    <?php else: ?>
+                        <ul class="liste">
+                            <?php foreach ($plats as $plat): ?>
+                                <li class="apport">
+                                    <div class="apport-info">
+                                        <span class="apport-nom"><?= e($plat['nom']) ?></span>
+                                        <span class="apport-auteur">Apporté par <?= e($noms[(int) $plat['utilisateur_id']] ?? 'Compte indisponible') ?></span>
+                                    </div>
+                                    <span class="badge"><?= e($types[$plat['type']] ?? 'Type inconnu') ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
+
+                <section class="carte" aria-labelledby="titre-jeux">
+                    <div class="carte-entete">
+                        <div>
+                            <span class="etiquette">Derniers ajouts</span>
+                            <h2 id="titre-jeux">Jeux extérieurs</h2>
+                        </div>
+                        <a class="lien" href="jeu.php?id=<?= $id ?>" aria-label="Voir tous les jeux extérieurs">Tout voir <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <?php if (!$jeux): ?>
+                        <p class="vide">Aucun jeu pour le moment. <a href="jeu.php?id=<?= $id ?>">Proposer un jeu</a>.</p>
+                    <?php else: ?>
+                        <ul class="liste">
+                            <?php foreach ($jeux as $jeu): ?>
+                                <li class="apport">
+                                    <div class="apport-info">
+                                        <span class="apport-nom"><?= e($jeu['nom']) ?></span>
+                                        <span class="apport-auteur">Apporté par <?= e($noms[(int) $jeu['utilisateur_id']] ?? 'Compte indisponible') ?></span>
+                                    </div>
+                                    <span class="badge">Jeu</span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
+            </div>
+        </div>
     </main>
 </body>
 </html>

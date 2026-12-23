@@ -25,6 +25,10 @@ try {
         exit;
     }
     $evenement = chargerEvenement($baseInvitation, $id, $utilisateurId);
+    if ($evenement !== false) {
+        $couleur = couleurEvenement($evenement['couleur']);
+        $couleurTexte = couleurTextePourFond($couleur);
+    }
 } catch (Throwable $exception) {
     error_log('Erreur de suppression d’un événement : ' . $exception->getMessage());
     http_response_code(500);
@@ -45,7 +49,7 @@ session_write_close();
     <title>Supprimer un événement | Invitations</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="theme-evenement" style="--couleur-evenement: <?= e($couleur) ?>; --couleur-texte: <?= e($couleurTexte) ?>">
     <main class="page-secondaire">
         <a class="retour" href="index.php">← Tous les événements</a>
         <header class="hero-secondaire">

@@ -18,7 +18,7 @@ session_write_close();
 try {
     $baseInvitation = connecterBaseInvitation();
     $requete = $baseInvitation->prepare(
-        "SELECT nom, createur_id, latitude, longitude, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
+        "SELECT nom, createur_id, description_html, latitude, longitude, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements WHERE id = :id"
     );
@@ -115,6 +115,7 @@ function initialeApercu(string $nom): string
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'">
     <title><?= e($evenement['nom']) ?> | Invitations</title>
     <?php if ($evenement['latitude'] !== null && $evenement['longitude'] !== null): ?>
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -213,6 +214,8 @@ function initialeApercu(string $nom): string
             box-shadow: 0 8px 26px rgba(27, 55, 37, .04);
         }
         .carte-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
+        .description-html { display: block; width: 100%; height: 260px; border: 0; border-radius: 12px; background: #fffefa; }
+        .description-note { margin: 12px 0 0; color: #637368; font-size: 12px; }
         .etiquette { display: block; margin-bottom: 5px; color: #a76b4a; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
         h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 25px; font-weight: 400; letter-spacing: -.02em; line-height: 1.2; }
         .lien { flex-shrink: 0; color: #22644a; font-size: 13px; font-weight: 700; text-decoration: none; }
@@ -330,6 +333,27 @@ function initialeApercu(string $nom): string
 
         <div class="contenu">
             <div class="colonne">
+                <?php if (trim($evenement['description_html'] ?? '') !== ''): ?>
+                    <?php
+                    $descriptionIsolee = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">'
+                        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                        . '<meta name="referrer" content="no-referrer">'
+                        . '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'
+                        . '<style>body{margin:0;color:#20342c;font:15px/1.5 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>'
+                        . '</head><body>' . $evenement['description_html'] . '</body></html>';
+                    ?>
+                    <section class="carte" aria-labelledby="titre-description">
+                        <div class="carte-entete">
+                            <div>
+                                <span class="etiquette">À propos</span>
+                                <h2 id="titre-description">Description</h2>
+                            </div>
+                        </div>
+                        <iframe class="description-html" title="Description de l’événement"
+                                sandbox referrerpolicy="no-referrer" srcdoc="<?= e($descriptionIsolee) ?>"></iframe>
+                        <p class="description-note">Les scripts, formulaires, ressources et liens externes sont désactivés dans ce cadre.</p>
+                    </section>
+                <?php endif; ?>
                 <section class="carte" aria-labelledby="titre-discussion">
                     <div class="carte-entete">
                         <div>

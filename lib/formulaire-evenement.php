@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/invitation.php';
+require_once __DIR__ . '/coordonnees.php';
 
 $csrfToken = jetonCsrf();
 $id = $modification ? idEvenement() : null;
@@ -12,6 +13,8 @@ $nom = '';
 $date = '';
 $heure = '';
 $lieu = '';
+$latitude = '';
+$longitude = '';
 $erreurs = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -35,6 +38,8 @@ if ($modification) {
     $date = $evenement['date_evenement'];
     $heure = $evenement['heure_evenement'];
     $lieu = $evenement['lieu'];
+    $latitude = $evenement['latitude'] === null ? '' : (string) $evenement['latitude'];
+    $longitude = $evenement['longitude'] === null ? '' : (string) $evenement['longitude'];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -42,6 +47,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $date = is_string($_POST['date'] ?? null) ? $_POST['date'] : '';
     $heure = is_string($_POST['heure'] ?? null) ? $_POST['heure'] : '';
     $lieu = is_string($_POST['lieu'] ?? null) ? trim($_POST['lieu']) : '';
+    $latitudeBrute = $_POST['latitude'] ?? '';
+    $longitudeBrute = $_POST['longitude'] ?? '';
+    $latitude = is_string($latitudeBrute) ? trim($latitudeBrute) : '';
+    $longitude = is_string($longitudeBrute) ? trim($longitudeBrute) : '';
 
     if (preg_match('/\A.{1,255}\z/us', $nom) !== 1) {
         $erreurs[] = 'Le nom doit contenir entre 1 et 255 caractères.';
@@ -58,6 +67,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (preg_match('/\A.{1,255}\z/us', $lieu) !== 1) {
         $erreurs[] = 'Le lieu doit contenir entre 1 et 255 caractères.';
     }
+    $coordonnees = is_string($latitudeBrute) && is_string($longitudeBrute)
+        ? analyserCoordonnees($latitude, $longitude)
+        : false;
+    if ($coordonnees === false) {
+        $erreurs[] = 'Saisissez les deux coordonnées valides : latitude entre -90 et 90, '
+            . 'longitude entre -180 et 180, avec au plus 7 décimales.';
+    }
 
     if (!$erreurs) {
         try {
@@ -66,16 +82,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $sql = $modification
                 ? 'UPDATE evenements SET nom = :nom, date_evenement = :date_evenement,
-                   heure_evenement = :heure_evenement, lieu = :lieu
+                   heure_evenement = :heure_evenement, lieu = :lieu,
+                   latitude = :latitude, longitude = :longitude
                    WHERE id = :id AND createur_id = :createur_id'
-                : 'INSERT INTO evenements (nom, date_evenement, heure_evenement, lieu, createur_id)
-                   VALUES (:nom, :date_evenement, :heure_evenement, :lieu, :createur_id)';
+                : 'INSERT INTO evenements (nom, date_evenement, heure_evenement, lieu, latitude, longitude, createur_id)
+                   VALUES (:nom, :date_evenement, :heure_evenement, :lieu, :latitude, :longitude, :createur_id)';
             $requete = $baseInvitation->prepare($sql);
             $parametres = [
                 'nom' => $nom,
                 'date_evenement' => $date,
                 'heure_evenement' => $heure,
                 'lieu' => $lieu,
+                'latitude' => $coordonnees[0],
+                'longitude' => $coordonnees[1],
                 'createur_id' => $utilisateurId,
             ];
             if ($modification) {
@@ -110,6 +129,8 @@ session_write_close();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($titre) ?> | Invitations</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
     <style>
         * { box-sizing: border-box; }
         body {
@@ -141,6 +162,9 @@ session_write_close();
             cursor: pointer;
         }
         button:hover { background: #334155; }
+        #carte { height: 300px; border-radius: 8px; }
+        .coordonnees { display: grid; gap: 12px; }
+        .aide { color: #6b7280; font-size: 14px; }
         .erreurs { padding: 12px 32px; background: #fef2f2; color: #991b1b; border-radius: 8px; }
         a { color: #172033; }
     </style>
@@ -169,9 +193,25 @@ session_write_close();
             <label>Lieu
                 <input type="text" name="lieu" maxlength="255" required value="<?= e($lieu) ?>">
             </label>
+            <fieldset class="coordonnees">
+                <legend>Coordonnées GPS (facultatives)</legend>
+                <p class="aide">Cliquez sur la carte ou saisissez les deux coordonnées en degrés décimaux.</p>
+                <div id="carte" aria-label="Carte pour choisir les coordonnées GPS"></div>
+                <p id="carte-etat" class="aide" role="status">Carte indisponible : vous pouvez saisir les coordonnées manuellement.</p>
+                <label>Latitude (-90 à 90)
+                    <input id="latitude" type="text" name="latitude" inputmode="decimal" value="<?= e($latitude) ?>">
+                </label>
+                <label>Longitude (-180 à 180)
+                    <input id="longitude" type="text" name="longitude" inputmode="decimal" value="<?= e($longitude) ?>">
+                </label>
+                <button id="effacer-coordonnees" type="button" hidden>Effacer les coordonnées</button>
+            </fieldset>
             <button type="submit"><?= e($libelleBouton) ?></button>
         </form>
         <p><a href="index.php">Retour aux événements</a></p>
     </main>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script src="carte-evenement.js"></script>
 </body>
 </html>

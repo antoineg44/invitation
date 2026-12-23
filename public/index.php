@@ -82,7 +82,10 @@ if (!$autorise) {
 
         body {
             margin: 0;
-            min-height: 100vh;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
             background: #f3f5f9;
             color: #172033;
             font-family: Arial, Helvetica, sans-serif;
@@ -90,6 +93,8 @@ if (!$autorise) {
 
         header {
             display: flex;
+            flex: 0 0 auto;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
             gap: 20px;

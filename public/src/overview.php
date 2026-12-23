@@ -18,7 +18,7 @@ session_write_close();
 try {
     $baseInvitation = connecterBaseInvitation();
     $requete = $baseInvitation->prepare(
-        "SELECT nom, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
+        "SELECT nom, createur_id, DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements WHERE id = :id"
     );
@@ -59,20 +59,7 @@ try {
     $participants = $requete->fetchAll(PDO::FETCH_COLUMN);
     $participe = in_array($utilisateurId, array_map('intval', $participants), true);
 
-    $noms = [];
-    foreach (array_chunk($participants, 500) as $groupe) {
-        $parametres = implode(',', array_fill(0, count($groupe), '?'));
-        $requeteComptes = $pdo->prepare(
-            "SELECT id, identifiant FROM utilisateurs WHERE id IN ($parametres)"
-        );
-        $requeteComptes->execute($groupe);
-        while ($compte = $requeteComptes->fetch(PDO::FETCH_ASSOC)) {
-            $noms[(int) $compte['id']] = $compte['identifiant'];
-        }
-    }
-    if (count($noms) !== count($participants)) {
-        error_log('Certains comptes des participants de l’événement ' . $id . ' sont introuvables.');
-    }
+    $noms = chargerNomsUtilisateurs($pdo, array_merge($participants, [$evenement['createur_id']]));
 } catch (Throwable $exception) {
     error_log('Erreur de gestion des participants : ' . $exception->getMessage());
     http_response_code(500);
@@ -124,8 +111,10 @@ try {
                 <div><dt>Date :</dt><dd><?= e($evenement['date_affichee']) ?></dd></div>
                 <div><dt>Heure :</dt><dd><?= e($evenement['heure_affichee']) ?></dd></div>
                 <div><dt>Lieu :</dt><dd><?= e($evenement['lieu']) ?></dd></div>
+                <div><dt>Organisateur :</dt><dd><?= e($noms[(int) $evenement['createur_id']] ?? 'Compte indisponible') ?></dd></div>
             </dl>
         </section>
+        <p><a href="Plat.php?id=<?= $id ?>">Plats et boissons à apporter</a></p>
         <section>
             <h2>Participants</h2>
             <p><?= $participe ? 'Vous participez à cet événement.' : 'Vous ne participez pas à cet événement.' ?></p>

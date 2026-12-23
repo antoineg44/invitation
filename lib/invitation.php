@@ -156,7 +156,7 @@ function chargerEvenementRubrique(PDO $baseInvitation, int $id, string $rubrique
         $baseInvitation->beginTransaction();
     }
     $requete = $baseInvitation->prepare(
-        'SELECT nom, ' . $rubrique . ' FROM evenements WHERE id = :id' . ($verrouiller ? ' FOR UPDATE' : '')
+        'SELECT nom, couleur, ' . $rubrique . ' FROM evenements WHERE id = :id' . ($verrouiller ? ' FOR UPDATE' : '')
     );
     $requete->execute(['id' => $id]);
     $evenement = $requete->fetch();

@@ -215,62 +215,19 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($titrePage) ?> | Invitations</title>
-    <style>
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            padding: 24px;
-            background: #f3f5f9;
-            color: #172033;
-            font-family: Arial, Helvetica, sans-serif;
-        }
-        main { max-width: 700px; }
-        section, article { margin: 20px 0; padding: 20px; background: white; border-radius: 12px; }
-        h1, h2, h3 { margin-top: 0; }
-        form { display: grid; gap: 12px; }
-        label { display: grid; gap: 6px; font-weight: bold; }
-        input, select, textarea {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #d9deea;
-            border-radius: 8px;
-            font: inherit;
-        }
-        button {
-            justify-self: start;
-            padding: 11px 15px;
-            border: 0;
-            border-radius: 8px;
-            background: #172033;
-            color: white;
-            font: inherit;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        button:hover { background: #334155; }
-        dialog {
-            width: min(600px, calc(100% - 32px));
-            max-height: calc(100% - 32px);
-            padding: 24px;
-            border: 0;
-            border-radius: 12px;
-        }
-        dialog:not([open]) { display: none; }
-        dialog::backdrop { background: rgba(23, 32, 51, .5); }
-        .danger { background: #b91c1c; }
-        .erreurs { padding: 12px 32px; background: #fef2f2; color: #991b1b; border-radius: 8px; }
-        .vide { color: #6b7280; }
-        a { color: #172033; }
-        .actions { display: flex; flex-wrap: wrap; gap: 16px; }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <main>
-        <h1><?= e($titrePage) ?> : <?= e($evenement['nom']) ?></h1>
-        <p><a href="overview.php?id=<?= $id ?>">Retour à l’événement</a></p>
+    <main class="page-secondaire">
+        <a class="retour" href="overview.php?id=<?= $id ?>">← Retour à l’événement</a>
+        <header class="hero-secondaire">
+            <span class="sur-titre">Pour se retrouver</span>
+            <h1><?= e($titrePage) ?></h1>
+            <p><?= e($evenement['nom']) ?></p>
+        </header>
 
         <?php if ($action === 'supprimer' && $elementSelectionne !== null): ?>
-            <section>
+            <section class="panneau">
                 <h2>Supprimer <?= e($objet) ?></h2>
                 <p>Voulez-vous vraiment supprimer « <?= e($elementSelectionne['nom']) ?> » ?</p>
                 <form method="post" action="<?= e($page) ?>?id=<?= $id ?>">
@@ -283,7 +240,7 @@ try {
             </section>
         <?php else: ?>
             <?php if ($action === 'modifier'): ?>
-                <section>
+                <section class="panneau">
                     <h2>Modifier <?= e($objet) ?></h2>
             <?php else: ?>
                 <form id="ouvrir-ajout" method="get" action="<?= e($page) ?>">
@@ -338,7 +295,7 @@ try {
             <?php endif; ?>
         <?php endif; ?>
 
-        <section>
+        <section class="panneau">
             <h2><?= $gestionMateriel ? 'Matériel à apporter' : ($gestionJeux ? 'Jeux extérieurs' : 'Plats et boissons à apporter') ?></h2>
             <?php if ($gestionPlats): ?>
                 <form method="get" action="<?= e($page) ?>">
@@ -359,7 +316,7 @@ try {
                 <p class="vide"><?= $gestionMateriel ? 'Aucun matériel pour le moment.' : ($gestionJeux ? 'Aucun jeu pour le moment.' : 'Aucun plat ou boisson pour ce type.') ?></p>
             <?php else: ?>
                 <?php foreach ($elements as $element): ?>
-                    <article>
+                    <article class="element">
                         <h3><?= e($element['nom']) ?></h3>
                         <?php if ($gestionPlats): ?>
                             <p>Type : <?= e($types[$element['type']]) ?></p>

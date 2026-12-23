@@ -17,13 +17,15 @@ if (!isset($_SESSION['utilisateur_id'])) {
     exit;
 }
 
+$utilisateurId = (int) $_SESSION['utilisateur_id'];
+
 require_once '/var/www/compte/config/database.php';
 require_once '/var/www/compte/config/services.php';
 
 try {
     $autorise = utilisateurAAccesService(
         $pdo,
-        (int) $_SESSION['utilisateur_id'],
+        $utilisateurId,
         'invitation'
     );
 } catch (Throwable $exception) {
@@ -59,4 +61,49 @@ function connecterBaseInvitation(): PDO
 function e(string $valeur): string
 {
     return htmlspecialchars($valeur, ENT_QUOTES, 'UTF-8');
+}
+
+function jetonCsrf(): string
+{
+    $jeton = $_SESSION['csrf_token'] ?? '';
+    if (!is_string($jeton) || $jeton === '') {
+        $jeton = bin2hex(random_bytes(32));
+        $_SESSION['csrf_token'] = $jeton;
+    }
+
+    return $jeton;
+}
+
+function verifierJetonCsrf(string $jeton): void
+{
+    $jetonEnvoye = $_POST['csrf_token'] ?? '';
+    if (!is_string($jetonEnvoye) || !hash_equals($jeton, $jetonEnvoye)) {
+        http_response_code(403);
+        exit('Le formulaire a expiré. Veuillez réessayer.');
+    }
+}
+
+function idEvenement(): int
+{
+    $id = filter_var(
+        $_GET['id'] ?? null,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1, 'max_range' => 4294967295]]
+    );
+    if ($id === false) {
+        http_response_code(404);
+        exit('Événement introuvable.');
+    }
+
+    return $id;
+}
+
+function chargerEvenement(PDO $baseInvitation, int $id, int $createurId): array|false
+{
+    $requete = $baseInvitation->prepare(
+        'SELECT nom, date_evenement, heure_evenement, lieu
+         FROM evenements WHERE id = :id AND createur_id = :createur_id'
+    );
+    $requete->execute(['id' => $id, 'createur_id' => $createurId]);
+    return $requete->fetch();
 }

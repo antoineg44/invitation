@@ -79,5 +79,21 @@ CREATE TABLE IF NOT EXISTS invitation.messages (
 
 
 -- temp
+
 ALTER TABLE invitation.evenements
-    ADD COLUMN description_html TEXT DEFAULT NULL;
+    ADD COLUMN couleur VARCHAR(16) NOT NULL DEFAULT 'vert';
+
+UPDATE invitation.evenements
+SET couleur = CASE couleur
+    WHEN 'vert' THEN '#183f31'
+    WHEN 'bleu' THEN '#203b5e'
+    WHEN 'bordeaux' THEN '#542c3c'
+    WHEN 'prune' THEN '#443451'
+    WHEN 'brun' THEN '#513a28'
+    ELSE couleur
+END
+WHERE couleur IN ('vert', 'bleu', 'bordeaux', 'prune', 'brun');
+
+ALTER TABLE invitation.evenements
+    ALTER COLUMN couleur SET DEFAULT '#183f31';
+

@@ -127,6 +127,7 @@ try {
     $auteursReponses = [];
     foreach ($formulairesApercu as $formulaireId => $formulaire) {
         foreach (preparerChampsApercu($formulaire['champs'], $formulaire['reponses']) as $carte) {
+            $carte['reponses'] = limiterReponsesApercu($carte['reponses'], $utilisateurId);
             $carte['formulaire_id'] = $formulaireId;
             $carte['formulaire_nom'] = $formulaire['nom'];
             $cartesFormulaires[] = $carte;
@@ -286,8 +287,10 @@ function initialeApercu(string $nom): string
             -webkit-line-clamp: 3;
         }
         .apport { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .apport.reponse-personnelle { margin: 4px 0; padding: 12px; border: 1px solid #8caf87; border-radius: 12px; background: #e5f2e4; }
         .apport-info { min-width: 0; }
         .apport-auteur { display: block; margin-top: 3px; color: #7a887d; font-size: 12px; overflow-wrap: anywhere; }
+        .reponse-personnelle .apport-auteur { color: #315d3d; font-weight: 700; }
         .reponse-texte, .reponse-liste { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
         .reponse-liste { padding-left: 20px; }
         .presence { background: #edf4e9; border-color: #e1ecdc; }
@@ -470,9 +473,9 @@ function initialeApercu(string $nom): string
                     <div class="carte-entete">
                         <div>
                             <span class="etiquette"><?= e($carte['formulaire_nom']) ?></span>
-                            <h2><?= $carte['champ']['type'] === 'texte_libre' ? 'Information' : nl2br(e($carte['champ']['libelle'])) ?></h2>
+                            <h2><?= nl2br(e(titreChampApercu($carte['champ']))) ?></h2>
                         </div>
-                        <a class="lien" href="formulaires.php?id=<?= $id ?>&amp;formulaire=<?= $carte['formulaire_id'] ?>">Formulaire <span aria-hidden="true">↗</span></a>
+                        <a class="lien" href="formulaires.php?id=<?= $id ?>&amp;formulaire=<?= $carte['formulaire_id'] ?>&amp;mode=informations&amp;champ=<?= e($carte['champ']['id']) ?>">Plus d’informations <span aria-hidden="true">↗</span></a>
                     </div>
                     <?php if ($carte['champ']['type'] === 'texte_libre'): ?>
                         <p class="reponse-texte"><?= nl2br(e($carte['champ']['libelle'])) ?></p>
@@ -481,9 +484,9 @@ function initialeApercu(string $nom): string
                     <?php else: ?>
                         <ul class="liste">
                             <?php foreach ($carte['reponses'] as $reponse): ?>
-                                <li class="apport">
+                                <li class="apport<?= (int) $reponse['utilisateur_id'] === $utilisateurId ? ' reponse-personnelle' : '' ?>">
                                     <div class="apport-info">
-                                        <span class="apport-auteur"><?= e($noms[(int) $reponse['utilisateur_id']] ?? 'Compte indisponible') ?></span>
+                                        <span class="apport-auteur"><?= e($noms[(int) $reponse['utilisateur_id']] ?? 'Compte indisponible') ?><?= (int) $reponse['utilisateur_id'] === $utilisateurId ? ' (vous)' : '' ?></span>
                                         <?php if (is_array($reponse['valeur'])): ?>
                                             <ul class="reponse-liste"><?php foreach ($reponse['valeur'] as $element): ?><li><?= e($element) ?></li><?php endforeach; ?></ul>
                                         <?php else: ?>

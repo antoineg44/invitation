@@ -1,0 +1,522 @@
+/* =====================================================
+   STRUCTURE GENERALE
+===================================================== */
+
+.editeur {
+    min-height: 100vh;
+    background: #f4f3ed;
+    color: #20342c;
+}
+
+.editeur-barre {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 14px 24px;
+    border-bottom: 1px solid #e4e8df;
+    background: #fffefa;
+}
+
+.editeur-identite,
+.editeur-actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.editeur-identite > div {
+    display: grid;
+    gap: 3px;
+}
+
+.editeur-identite strong {
+    font-size: 14px;
+}
+
+.editeur-identite span {
+    color: #a76b4a;
+    font-size: 11px;
+}
+
+.editeur-retour {
+    color: #52645a;
+    font-size: 13px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+#etat-sauvegarde {
+    color: #718075;
+    font-size: 11px;
+}
+
+.editeur-grille {
+    display: grid;
+    grid-template-columns: 245px minmax(350px, 1fr) 280px;
+    min-height: calc(100vh - 65px);
+}
+
+/* =====================================================
+   PANNEAUX LATERAUX
+===================================================== */
+
+.editeur-panneau {
+    padding: 22px 18px;
+    background: #fffefa;
+}
+
+.bibliotheque {
+    border-right: 1px solid #e4e8df;
+}
+
+.proprietes {
+    border-left: 1px solid #e4e8df;
+}
+
+.panneau-titre {
+    margin-bottom: 25px;
+}
+
+.panneau-titre h2 {
+    margin: 0 0 6px;
+    font-family: Georgia, serif;
+    font-size: 21px;
+    font-weight: normal;
+}
+
+.panneau-titre p {
+    margin: 0;
+    color: #718075;
+    font-size: 12px;
+}
+
+/* =====================================================
+   BIBLIOTHEQUE
+===================================================== */
+
+.bibliotheque-categorie {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 25px;
+}
+
+.bibliotheque-categorie > span {
+    margin-bottom: 5px;
+    color: #a76b4a;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.element-disponible {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px;
+    border: 1px solid #e6e9df;
+    border-radius: 9px;
+    background: #fffefa;
+    color: #344b3c;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: left;
+    cursor: pointer;
+    transition: .15s;
+}
+
+.element-disponible:hover {
+    border-color: #245c43;
+    background: #edf4e9;
+}
+
+.element-disponible > span {
+    display: grid;
+    width: 27px;
+    height: 27px;
+    place-items: center;
+    border-radius: 7px;
+    background: #edf4e9;
+    color: #245c43;
+    font-size: 14px;
+}
+
+/* =====================================================
+   ZONE CENTRALE
+===================================================== */
+
+.editeur-zone {
+    min-width: 0;
+    padding: 45px 30px;
+}
+
+.apercu-formulaire {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 38px;
+    border: 1px solid #e6e9df;
+    border-radius: 18px;
+    background: #fffefa;
+    box-shadow: 0 8px 26px rgba(27, 55, 37, .04);
+}
+
+.apercu-entete {
+    padding-bottom: 25px;
+    border-bottom: 1px solid #e9ece5;
+}
+
+.apercu-etiquette {
+    color: #a76b4a;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: .13em;
+}
+
+.apercu-entete h1 {
+    margin: 15px 0 8px;
+    font-family: Georgia, serif;
+    font-size: 34px;
+    font-weight: normal;
+}
+
+.apercu-entete p {
+    margin: 0;
+    color: #718075;
+    font-size: 14px;
+}
+
+/* =====================================================
+   CHAMPS
+===================================================== */
+
+.liste-champs {
+    display: grid;
+    gap: 15px;
+    min-height: 220px;
+    padding-top: 25px;
+}
+
+.champ-editeur {
+    padding: 18px;
+    border: 1px solid #e5e9e1;
+    border-radius: 12px;
+    background: white;
+    cursor: pointer;
+}
+
+.champ-editeur:hover {
+    border-color: #9eb5a1;
+}
+
+.champ-editeur.champ-selectionne {
+    border: 2px solid #245c43;
+    background: #fcfefb;
+}
+
+.champ-editeur-entete {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.poignee {
+    color: #8b9b8e;
+    font-size: 19px;
+    cursor: grab;
+}
+
+.poignee:active {
+    cursor: grabbing;
+}
+
+.champ-type {
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: #edf4e9;
+    color: #245c43;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.champ-numero {
+    margin-left: auto;
+    color: #8b9b8e;
+    font-size: 11px;
+}
+
+.champ-editeur-corps label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.champ-editeur-corps small {
+    display: block;
+    margin-bottom: 10px;
+    color: #718075;
+    font-size: 11px;
+}
+
+.champ-editeur input:not([type="radio"]):not([type="checkbox"]),
+.champ-editeur textarea,
+.champ-editeur select {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #e4e8df;
+    border-radius: 7px;
+    background: #f9faf7;
+    color: #53645a;
+    font: inherit;
+    font-size: 12px;
+}
+
+.champ-editeur textarea {
+    min-height: 75px;
+}
+
+.champ-editeur input:disabled,
+.champ-editeur textarea:disabled,
+.champ-editeur select:disabled {
+    opacity: 1;
+}
+
+.requis {
+    color: #c16c50;
+}
+
+.apercu-options {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.apercu-options label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+.champ-editeur-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 15px;
+    padding-top: 12px;
+    border-top: 1px solid #edf0e9;
+}
+
+.champ-editeur-actions button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #245c43;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.champ-editeur-actions button:last-child {
+    color: #b65c45;
+}
+
+/* =====================================================
+   ETAT VIDE
+===================================================== */
+
+.message-vide {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: 220px;
+    padding: 25px;
+    border: 2px dashed #dce4d9;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.message-vide > span {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: #edf4e9;
+    color: #245c43;
+    font-size: 24px;
+}
+
+.message-vide strong {
+    font-size: 14px;
+}
+
+.message-vide p {
+    max-width: 280px;
+    margin: 8px 0 0;
+    color: #718075;
+    font-size: 12px;
+}
+
+/* =====================================================
+   PROPRIETES
+===================================================== */
+
+.proprietes-contenu {
+    display: grid;
+    gap: 20px;
+}
+
+.proprietes-vides {
+    padding: 20px;
+    border: 1px dashed #dce4d9;
+    border-radius: 10px;
+    color: #718075;
+    font-size: 12px;
+    text-align: center;
+}
+
+.propriete-groupe {
+    display: grid;
+    gap: 9px;
+}
+
+.propriete-groupe > label {
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.propriete-groupe input:not([type="checkbox"]),
+.propriete-groupe textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #e4e8df;
+    border-radius: 8px;
+    background: white;
+    color: #20342c;
+    font: inherit;
+    font-size: 12px;
+}
+
+.propriete-groupe textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.propriete-obligatoire {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.option-editeur {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 8px;
+}
+
+.option-editeur input {
+    min-width: 0;
+    flex: 1;
+}
+
+.option-editeur button {
+    width: 32px;
+    border: 0;
+    border-radius: 7px;
+    background: #fff1ed;
+    color: #b65c45;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.bouton-option {
+    padding: 8px;
+    border: 1px dashed #9eb5a1;
+    border-radius: 7px;
+    background: #f5f8f2;
+    color: #245c43;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.bouton-danger {
+    padding: 10px;
+    border: 1px solid #efd0c9;
+    border-radius: 8px;
+    background: #fff1ed;
+    color: #a13e2d;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
+@media (max-width: 1050px) {
+    .editeur-grille {
+        grid-template-columns: 210px minmax(300px, 1fr);
+    }
+
+    .proprietes {
+        grid-column: 1 / -1;
+        border-top: 1px solid #e4e8df;
+        border-left: 0;
+    }
+
+    .proprietes-contenu {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .editeur-barre {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .editeur-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .editeur-grille {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .bibliotheque {
+        border-right: 0;
+        border-bottom: 1px solid #e4e8df;
+    }
+
+    .bibliotheque-categorie {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .editeur-zone {
+        padding: 20px 12px;
+    }
+
+    .apercu-formulaire {
+        padding: 22px;
+    }
+
+    .apercu-entete h1 {
+        font-size: 27px;
+    }
+
+    .proprietes-contenu {
+        grid-template-columns: 1fr;
+    }
+}

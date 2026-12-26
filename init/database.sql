@@ -11,9 +11,6 @@ CREATE TABLE IF NOT EXISTS invitation.evenements (
     description_html TEXT DEFAULT NULL,
     couleur VARCHAR(16) NOT NULL DEFAULT '#183f31',
     afficher_messages TINYINT(1) NOT NULL DEFAULT 1,
-    afficher_plats TINYINT(1) NOT NULL DEFAULT 1,
-    afficher_jeux TINYINT(1) NOT NULL DEFAULT 1,
-    afficher_materiel TINYINT(1) NOT NULL DEFAULT 1,
     latitude DECIMAL(10,7) DEFAULT NULL,
     longitude DECIMAL(10,7) DEFAULT NULL,
     createur_id BIGINT UNSIGNED NOT NULL,
@@ -27,45 +24,6 @@ CREATE TABLE IF NOT EXISTS invitation.participants (
     PRIMARY KEY (evenement_id, utilisateur_id),
     INDEX participants_utilisateur (utilisateur_id),
     CONSTRAINT participants_evenement_fk FOREIGN KEY (evenement_id)
-        REFERENCES invitation.evenements (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS invitation.plats (
-    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    evenement_id INT UNSIGNED NOT NULL,
-    utilisateur_id BIGINT UNSIGNED NOT NULL,
-    nom VARCHAR(255) NOT NULL,
-    type ENUM('apero', 'sale', 'sucre', 'boisson_sans_alcool', 'boisson_avec_alcool', 'autre') NOT NULL,
-    description TEXT NOT NULL,
-    PRIMARY KEY (id),
-    INDEX plats_evenement_type (evenement_id, type),
-    CONSTRAINT plats_evenement_fk FOREIGN KEY (evenement_id)
-        REFERENCES invitation.evenements (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS invitation.jeux (
-    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    evenement_id INT UNSIGNED NOT NULL,
-    utilisateur_id BIGINT UNSIGNED NOT NULL,
-    nom VARCHAR(255) NOT NULL,
-    description TEXT NOT NULL,
-    PRIMARY KEY (id),
-    INDEX jeux_evenement (evenement_id),
-    CONSTRAINT jeux_evenement_fk FOREIGN KEY (evenement_id)
-        REFERENCES invitation.evenements (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS invitation.materiel (
-    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    evenement_id INT UNSIGNED NOT NULL,
-    utilisateur_id BIGINT UNSIGNED NOT NULL,
-    nom VARCHAR(255) NOT NULL,
-    quantite INT UNSIGNED NOT NULL,
-    description TEXT NOT NULL,
-    PRIMARY KEY (id),
-    INDEX materiel_evenement (evenement_id),
-    CONSTRAINT materiel_quantite_positive CHECK (quantite > 0),
-    CONSTRAINT materiel_evenement_fk FOREIGN KEY (evenement_id)
         REFERENCES invitation.evenements (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
@@ -85,27 +43,11 @@ CREATE TABLE IF NOT EXISTS invitation.messages (
 
 
 -- temp
-
-ALTER TABLE invitation.evenements
-    ADD COLUMN couleur VARCHAR(16) NOT NULL DEFAULT 'vert';
-
-UPDATE invitation.evenements
-SET couleur = CASE couleur
-    WHEN 'vert' THEN '#183f31'
-    WHEN 'bleu' THEN '#203b5e'
-    WHEN 'bordeaux' THEN '#542c3c'
-    WHEN 'prune' THEN '#443451'
-    WHEN 'brun' THEN '#513a28'
-    ELSE couleur
-END
-WHERE couleur IN ('vert', 'bleu', 'bordeaux', 'prune', 'brun');
-
-ALTER TABLE invitation.evenements
-    ALTER COLUMN couleur SET DEFAULT '#183f31';
-
-ALTER TABLE invitation.evenements
-    ADD COLUMN afficher_messages TINYINT(1) NOT NULL DEFAULT 1,
-    ADD COLUMN afficher_plats TINYINT(1) NOT NULL DEFAULT 1,
-    ADD COLUMN afficher_jeux TINYINT(1) NOT NULL DEFAULT 1,
-    ADD COLUMN afficher_materiel TINYINT(1) NOT NULL DEFAULT 1;
+-- Suppression définitive des anciens plats, jeux et matériels pour tous les événements.
+-- À exécuter uniquement sur une base existante contenant ces trois tables.
+START TRANSACTION;
+DELETE FROM invitation.plats;
+DELETE FROM invitation.jeux;
+DELETE FROM invitation.materiel;
+COMMIT;
 

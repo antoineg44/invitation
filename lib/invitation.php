@@ -69,18 +69,6 @@ function e(string $valeur): string
     return htmlspecialchars($valeur, ENT_QUOTES, 'UTF-8');
 }
 
-function typesPlats(): array
-{
-    return [
-        'apero' => 'Apéro',
-        'sale' => 'Salé',
-        'sucre' => 'Sucré',
-        'boisson_sans_alcool' => 'Boisson sans alcool',
-        'boisson_avec_alcool' => 'Boisson avec alcool',
-        'autre' => 'Autre',
-    ];
-}
-
 function chargerNomsUtilisateurs(PDO $baseComptes, array $identifiants): array
 {
     $identifiants = array_values(array_unique(array_map('intval', $identifiants)));
@@ -143,7 +131,7 @@ function chargerEvenement(PDO $baseInvitation, int $id, int $createurId): array|
 {
     $requete = $baseInvitation->prepare(
         'SELECT nom, date_evenement, heure_evenement, lieu, description_html, couleur, latitude, longitude,
-                afficher_messages, afficher_plats, afficher_jeux, afficher_materiel
+                afficher_messages
          FROM evenements WHERE id = :id AND createur_id = :createur_id'
     );
     $requete->execute(['id' => $id, 'createur_id' => $createurId]);
@@ -152,7 +140,7 @@ function chargerEvenement(PDO $baseInvitation, int $id, int $createurId): array|
 
 function chargerEvenementRubrique(PDO $baseInvitation, int $id, string $rubrique, bool $verrouiller): array
 {
-    if (!in_array($rubrique, ['afficher_messages', 'afficher_plats', 'afficher_jeux', 'afficher_materiel'], true)) {
+    if ($rubrique !== 'afficher_messages') {
         throw new InvalidArgumentException('Rubrique inconnue.');
     }
     if ($verrouiller) {

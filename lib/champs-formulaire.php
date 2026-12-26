@@ -1,9 +1,12 @@
 <?php
 declare(strict_types=1);
 
+const LISTE_ELEMENTS_MAX = 100;
+
 function typesChampsInvitation(): array
 {
     return [
+        'texte_libre' => 'Texte libre (sans réponse)',
         'texte' => 'Texte court',
         'texte_long' => 'Texte long',
         'nombre' => 'Nombre',
@@ -11,8 +14,26 @@ function typesChampsInvitation(): array
         'oui_non' => 'Oui/non',
         'choix' => 'Choix unique',
         'choix_multiples' => 'Choix multiples',
+        'liste' => 'Liste libre',
         'email' => 'Adresse mail',
     ];
+}
+
+function reordonnerChampsFormulaire(array $champs, mixed $ordre): array|false
+{
+    if (!is_array($ordre) || count($ordre) !== count($champs)) {
+        return false;
+    }
+    $parId = array_column($champs, null, 'id');
+    $resultat = [];
+    foreach ($ordre as $id) {
+        if (!is_string($id) || !isset($parId[$id])) {
+            return false;
+        }
+        $resultat[] = $parId[$id];
+        unset($parId[$id]);
+    }
+    return $parId ? false : $resultat;
 }
 
 function validerValeursFormulaire(array $champs, array $donnees, array &$erreurs): array
@@ -21,9 +42,33 @@ function validerValeursFormulaire(array $champs, array $donnees, array &$erreurs
     foreach ($champs as $champ) {
         $id = $champ['id'];
         $type = $champ['type'];
+        if ($type === 'texte_libre') {
+            continue;
+        }
         $brut = $donnees[$id] ?? ($type === 'choix_multiples' ? [] : '');
         $valide = true;
-        if ($type === 'choix_multiples') {
+        if ($type === 'liste') {
+            if (is_string($brut)) {
+                $brut = preg_split('/\R/u', $brut);
+            }
+            $valide = is_array($brut) && count($brut) <= LISTE_ELEMENTS_MAX;
+            $valeur = [];
+            if (is_array($brut)) {
+                foreach ($brut as $element) {
+                    if (!is_string($element) || preg_match('//u', $element) !== 1) {
+                        $valide = false;
+                        continue;
+                    }
+                    if (preg_match('/\A.{0,255}\z/us', $element) !== 1 || preg_match('/\R/u', $element) !== 0) {
+                        $valide = false;
+                    }
+                    $element = trim($element);
+                    if ($element !== '') {
+                        $valeur[] = $element;
+                    }
+                }
+            }
+        } elseif ($type === 'choix_multiples') {
             $valide = is_array($brut) && count($brut) <= count($champ['options']);
             $valeur = [];
             if ($valide) {
@@ -75,7 +120,8 @@ function reprendreValeursFormulaire(array $champs, array $anciensChamps, array $
     $resultat = [];
     foreach ($champs as $champ) {
         $id = $champ['id'];
-        if (!isset($anciens[$id], $anciennesValeurs[$id]) || $anciens[$id]['type'] !== $champ['type']) {
+        if ($champ['type'] === 'texte_libre'
+            || !isset($anciens[$id], $anciennesValeurs[$id]) || $anciens[$id]['type'] !== $champ['type']) {
             continue;
         }
         $valeur = $anciennesValeurs[$id];
@@ -85,6 +131,34 @@ function reprendreValeursFormulaire(array $champs, array $anciensChamps, array $
             $valeur = '';
         }
         $resultat[$id] = $valeur;
+    }
+    return $resultat;
+}
+
+function preparerChampsApercu(array $champs, array $reponses): array
+{
+    $resultat = [];
+    $indexes = [];
+    foreach ($champs as $champ) {
+        if (empty($champ['afficher_apercu'])) {
+            continue;
+        }
+        $indexes[$champ['id']] = count($resultat);
+        $resultat[] = ['champ' => $champ, 'reponses' => []];
+    }
+
+    $champsVisibles = array_column($resultat, 'champ');
+    foreach ($reponses as $reponse) {
+        $valeurs = reprendreValeursFormulaire($champsVisibles, $reponse['champs'], $reponse['valeurs']);
+        foreach ($indexes as $id => $index) {
+            if (!array_key_exists($id, $valeurs) || $valeurs[$id] === '' || $valeurs[$id] === []) {
+                continue;
+            }
+            $resultat[$index]['reponses'][] = [
+                'utilisateur_id' => $reponse['utilisateur_id'],
+                'valeur' => $valeurs[$id],
+            ];
+        }
     }
     return $resultat;
 }

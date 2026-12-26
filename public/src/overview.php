@@ -416,6 +416,16 @@ function initialeApercu(string $nom): string
             </div>
 
             <div class="colonne">
+                <section class="carte" aria-labelledby="titre-formulaires">
+                    <div class="carte-entete">
+                        <div>
+                            <span class="etiquette">Votre avis compte</span>
+                            <h2 id="titre-formulaires">Formulaires</h2>
+                        </div>
+                        <a class="lien" href="formulaires.php?id=<?= $id ?>">Voir les formulaires <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <p>Consultez les formulaires associés à cet événement et répondez aux questions.</p>
+                </section>
                 <?php if ($evenement['latitude'] !== null && $evenement['longitude'] !== null): ?>
                     <section class="carte" aria-labelledby="titre-lieu">
                         <div class="carte-entete">

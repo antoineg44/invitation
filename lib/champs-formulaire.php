@@ -19,6 +19,12 @@ function typesChampsInvitation(): array
     ];
 }
 
+function titreChampApercu(array $champ): string
+{
+    $titre = trim($champ['titre_apercu'] ?? '');
+    return $titre !== '' ? $titre : ($champ['type'] === 'texte_libre' ? 'Information' : $champ['libelle']);
+}
+
 function reordonnerChampsFormulaire(array $champs, mixed $ordre): array|false
 {
     if (!is_array($ordre) || count($ordre) !== count($champs)) {
@@ -161,4 +167,24 @@ function preparerChampsApercu(array $champs, array $reponses): array
         }
     }
     return $resultat;
+}
+
+function limiterReponsesApercu(array $reponses, int $utilisateurId): array
+{
+    $selection = array_slice($reponses, 0, 10);
+    if (count($reponses) <= 10) {
+        return $selection;
+    }
+
+    $position = 0;
+    foreach ($reponses as $reponse) {
+        if ((int) $reponse['utilisateur_id'] === $utilisateurId) {
+            if ($position >= 10) {
+                $selection[9] = $reponse;
+            }
+            break;
+        }
+        $position++;
+    }
+    return $selection;
 }

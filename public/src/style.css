@@ -123,6 +123,8 @@ ol.messages { margin: 0; padding: 0; list-style: none; }
     font: inherit;
 }
 .page-secondaire textarea { resize: vertical; }
+.page-secondaire label.choix-formulaire { display: flex; align-items: center; gap: 8px; }
+.page-secondaire label.choix-formulaire input { width: auto; }
 .page-secondaire button,
 .bouton-principal {
     display: inline-flex;

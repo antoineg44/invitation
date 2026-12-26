@@ -17,9 +17,6 @@ $descriptionHtml = '';
 $couleur = '#183f31';
 $rubriques = [
     'afficher_messages' => 'Messages',
-    'afficher_plats' => 'Plats et boissons',
-    'afficher_jeux' => 'Jeux extérieurs',
-    'afficher_materiel' => 'Matériel',
 ];
 $affichages = array_fill_keys(array_keys($rubriques), true);
 $latitude = '';
@@ -120,13 +117,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sql = $modification
                 ? 'UPDATE evenements SET nom = :nom, date_evenement = :date_evenement,
                    heure_evenement = :heure_evenement, lieu = :lieu, description_html = :description_html, couleur = :couleur,
-                   latitude = :latitude, longitude = :longitude, afficher_messages = :afficher_messages,
-                   afficher_plats = :afficher_plats, afficher_jeux = :afficher_jeux, afficher_materiel = :afficher_materiel
+                   latitude = :latitude, longitude = :longitude, afficher_messages = :afficher_messages
                    WHERE id = :id AND createur_id = :createur_id'
                 : 'INSERT INTO evenements (nom, date_evenement, heure_evenement, lieu, description_html, couleur, latitude, longitude,
-                   afficher_messages, afficher_plats, afficher_jeux, afficher_materiel, createur_id)
+                   afficher_messages, createur_id)
                    VALUES (:nom, :date_evenement, :heure_evenement, :lieu, :description_html, :couleur, :latitude, :longitude,
-                   :afficher_messages, :afficher_plats, :afficher_jeux, :afficher_materiel, :createur_id)';
+                   :afficher_messages, :createur_id)';
             $requete = $baseInvitation->prepare($sql);
             $parametres = [
                 'nom' => $nom,
@@ -138,9 +134,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'latitude' => $coordonnees[0],
                 'longitude' => $coordonnees[1],
                 'afficher_messages' => (int) $affichages['afficher_messages'],
-                'afficher_plats' => (int) $affichages['afficher_plats'],
-                'afficher_jeux' => (int) $affichages['afficher_jeux'],
-                'afficher_materiel' => (int) $affichages['afficher_materiel'],
                 'createur_id' => $utilisateurId,
             ];
             if ($modification) {

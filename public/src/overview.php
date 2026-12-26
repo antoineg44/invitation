@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../lib/invitation.php';
+require_once __DIR__ . '/../../lib/champs-formulaire.php';
 
 $id = idEvenement();
 $csrfToken = jetonCsrf();
@@ -19,7 +20,7 @@ try {
     $baseInvitation = connecterBaseInvitation();
     $requete = $baseInvitation->prepare(
         "SELECT nom, createur_id, description_html, couleur, latitude, longitude,
-                afficher_messages, afficher_plats, afficher_jeux, afficher_materiel,
+                afficher_messages,
                 DATE_FORMAT(date_evenement, '%d/%m/%Y') AS date_affichee,
                 DATE_FORMAT(heure_evenement, '%H:%i') AS heure_affichee, lieu
          FROM evenements WHERE id = :id"
@@ -74,47 +75,70 @@ try {
         $messages = $requete->fetchAll();
     }
 
-    $plats = [];
-    if ((int) $evenement['afficher_plats'] === 1) {
-        $requete = $baseInvitation->prepare(
-            'SELECT nom, type, utilisateur_id FROM plats WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
-        );
-        $requete->execute(['id' => $id]);
-        $plats = $requete->fetchAll();
+    $requete = $baseInvitation->prepare(
+        'SELECT f.id, f.nom, v.structure_json
+         FROM invitation_formulaires f
+         JOIN invitation_formulaire_versions v ON v.id = (
+             SELECT MAX(v2.id) FROM invitation_formulaire_versions v2 WHERE v2.formulaire_id = f.id
+         )
+         WHERE f.evenement_id = :id ORDER BY f.id'
+    );
+    $requete->execute(['id' => $id]);
+    $formulairesApercu = [];
+    foreach ($requete->fetchAll() as $formulaire) {
+        $champs = json_decode($formulaire['structure_json'], true, 512, JSON_THROW_ON_ERROR);
+        if (array_filter($champs, static fn($champ) => !empty($champ['afficher_apercu']))) {
+            $formulairesApercu[(int) $formulaire['id']] = [
+                'nom' => $formulaire['nom'], 'champs' => $champs, 'reponses' => [],
+            ];
+        }
     }
 
-    $jeux = [];
-    if ((int) $evenement['afficher_jeux'] === 1) {
+    if ($formulairesApercu) {
         $requete = $baseInvitation->prepare(
-            'SELECT nom, utilisateur_id FROM jeux WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
+            'SELECT v.formulaire_id, v.structure_json, r.utilisateur_id, r.valeurs_json
+             FROM invitation_formulaire_reponses r
+             JOIN invitation_formulaire_versions v ON v.id = r.version_id
+             JOIN (
+                 SELECT v2.formulaire_id, r2.utilisateur_id, MAX(r2.id) AS reponse_id
+                 FROM invitation_formulaire_reponses r2
+                 JOIN invitation_formulaire_versions v2 ON v2.id = r2.version_id
+                 JOIN invitation_formulaires f2 ON f2.id = v2.formulaire_id
+                 WHERE f2.evenement_id = :id
+                 GROUP BY v2.formulaire_id, r2.utilisateur_id
+             ) derniere ON derniere.reponse_id = r.id
+             ORDER BY r.id DESC'
         );
         $requete->execute(['id' => $id]);
-        $jeux = $requete->fetchAll();
+        foreach ($requete->fetchAll() as $reponse) {
+            $formulaireId = (int) $reponse['formulaire_id'];
+            if (!isset($formulairesApercu[$formulaireId])) {
+                continue;
+            }
+            $formulairesApercu[$formulaireId]['reponses'][] = [
+                'utilisateur_id' => $reponse['utilisateur_id'],
+                'champs' => json_decode($reponse['structure_json'], true, 512, JSON_THROW_ON_ERROR),
+                'valeurs' => json_decode($reponse['valeurs_json'], true, 512, JSON_THROW_ON_ERROR),
+            ];
+        }
     }
 
-    $materiels = [];
-    if ((int) $evenement['afficher_materiel'] === 1) {
-        $requete = $baseInvitation->prepare(
-            'SELECT nom, quantite, utilisateur_id FROM materiel WHERE evenement_id = :id ORDER BY id DESC LIMIT 3'
-        );
-        $requete->execute(['id' => $id]);
-        $materiels = $requete->fetchAll();
+    $cartesFormulaires = [];
+    $auteursReponses = [];
+    foreach ($formulairesApercu as $formulaireId => $formulaire) {
+        foreach (preparerChampsApercu($formulaire['champs'], $formulaire['reponses']) as $carte) {
+            $carte['formulaire_id'] = $formulaireId;
+            $carte['formulaire_nom'] = $formulaire['nom'];
+            $cartesFormulaires[] = $carte;
+            $auteursReponses = array_merge($auteursReponses, array_column($carte['reponses'], 'utilisateur_id'));
+        }
     }
-
     $noms = chargerNomsUtilisateurs($pdo, array_merge(
         $participants,
         [$evenement['createur_id']],
         array_column($messages, 'utilisateur_id'),
-        array_column($plats, 'utilisateur_id'),
-        array_column($jeux, 'utilisateur_id'),
-        array_column($materiels, 'utilisateur_id')
+        $auteursReponses
     ));
-    $types = typesPlats();
-    foreach ($plats as $plat) {
-        if (!isset($types[$plat['type']])) {
-            error_log('Type de plat inconnu dans l’aperçu de l’événement ' . $id . '.');
-        }
-    }
 } catch (Throwable $exception) {
     error_log('Erreur de chargement de l’événement : ' . $exception->getMessage());
     http_response_code(500);
@@ -222,8 +246,8 @@ function initialeApercu(string $nom): string
         .carte-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
         .description-html { display: block; width: 100%; height: 260px; border: 0; border-radius: 12px; background: #fffefa; }
         .description-note { margin: 12px 0 0; color: #637368; font-size: 12px; }
-        .etiquette { display: block; margin-bottom: 5px; color: #a76b4a; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
-        h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 25px; font-weight: 400; letter-spacing: -.02em; line-height: 1.2; }
+        .etiquette { display: block; margin-bottom: 5px; color: #a76b4a; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; overflow-wrap: anywhere; }
+        h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 25px; font-weight: 400; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; }
         .lien { flex-shrink: 0; font-size: 13px; font-weight: 700; text-decoration: none; }
         .lien span { margin-left: 3px; }
         #carte-lieu { height: 260px; border-radius: 12px; }
@@ -263,9 +287,9 @@ function initialeApercu(string $nom): string
         }
         .apport { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
         .apport-info { min-width: 0; }
-        .apport-nom { display: block; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
         .apport-auteur { display: block; margin-top: 3px; color: #7a887d; font-size: 12px; overflow-wrap: anywhere; }
-        .badge { display: inline-block; flex-shrink: 0; max-width: 48%; padding: 5px 9px; border-radius: 8px; background: #f6eee5; color: #915e40; font-size: 11px; font-weight: 700; text-align: center; }
+        .reponse-texte, .reponse-liste { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+        .reponse-liste { padding-left: 20px; }
         .presence { background: #edf4e9; border-color: #e1ecdc; }
         .presence .carte-entete { margin-bottom: 12px; }
         .presence p { margin-bottom: 16px; color: #526b59; font-size: 14px; }
@@ -441,86 +465,37 @@ function initialeApercu(string $nom): string
                     </section>
                 <?php endif; ?>
 
-                <?php if ((int) $evenement['afficher_plats'] === 1): ?>
-                <section class="carte" aria-labelledby="titre-plats">
+                <?php foreach ($cartesFormulaires as $carte): ?>
+                <section class="carte">
                     <div class="carte-entete">
                         <div>
-                            <span class="etiquette">Derniers ajouts</span>
-                            <h2 id="titre-plats">Plats &amp; boissons</h2>
+                            <span class="etiquette"><?= e($carte['formulaire_nom']) ?></span>
+                            <h2><?= $carte['champ']['type'] === 'texte_libre' ? 'Information' : nl2br(e($carte['champ']['libelle'])) ?></h2>
                         </div>
-                        <a class="lien" href="Plat.php?id=<?= $id ?>" aria-label="Voir tous les plats et boissons">Tout voir <span aria-hidden="true">↗</span></a>
+                        <a class="lien" href="formulaires.php?id=<?= $id ?>&amp;formulaire=<?= $carte['formulaire_id'] ?>">Formulaire <span aria-hidden="true">↗</span></a>
                     </div>
-                    <?php if (!$plats): ?>
-                        <p class="vide">Rien de prévu pour le moment. <a href="Plat.php?id=<?= $id ?>">Ajouter un plat ou une boisson</a>.</p>
+                    <?php if ($carte['champ']['type'] === 'texte_libre'): ?>
+                        <p class="reponse-texte"><?= nl2br(e($carte['champ']['libelle'])) ?></p>
+                    <?php elseif (!$carte['reponses']): ?>
+                        <p class="vide">Aucune réponse pour le moment.</p>
                     <?php else: ?>
                         <ul class="liste">
-                            <?php foreach ($plats as $plat): ?>
+                            <?php foreach ($carte['reponses'] as $reponse): ?>
                                 <li class="apport">
                                     <div class="apport-info">
-                                        <span class="apport-nom"><?= e($plat['nom']) ?></span>
-                                        <span class="apport-auteur">Apporté par <?= e($noms[(int) $plat['utilisateur_id']] ?? 'Compte indisponible') ?></span>
+                                        <span class="apport-auteur"><?= e($noms[(int) $reponse['utilisateur_id']] ?? 'Compte indisponible') ?></span>
+                                        <?php if (is_array($reponse['valeur'])): ?>
+                                            <ul class="reponse-liste"><?php foreach ($reponse['valeur'] as $element): ?><li><?= e($element) ?></li><?php endforeach; ?></ul>
+                                        <?php else: ?>
+                                            <p class="reponse-texte"><?= nl2br(e($reponse['valeur'])) ?></p>
+                                        <?php endif; ?>
                                     </div>
-                                    <span class="badge"><?= e($types[$plat['type']] ?? 'Type inconnu') ?></span>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
                 </section>
-                <?php endif; ?>
-
-                <?php if ((int) $evenement['afficher_jeux'] === 1): ?>
-                <section class="carte" aria-labelledby="titre-jeux">
-                    <div class="carte-entete">
-                        <div>
-                            <span class="etiquette">Derniers ajouts</span>
-                            <h2 id="titre-jeux">Jeux extérieurs</h2>
-                        </div>
-                        <a class="lien" href="jeu.php?id=<?= $id ?>" aria-label="Voir tous les jeux extérieurs">Tout voir <span aria-hidden="true">↗</span></a>
-                    </div>
-                    <?php if (!$jeux): ?>
-                        <p class="vide">Aucun jeu pour le moment. <a href="jeu.php?id=<?= $id ?>">Proposer un jeu</a>.</p>
-                    <?php else: ?>
-                        <ul class="liste">
-                            <?php foreach ($jeux as $jeu): ?>
-                                <li class="apport">
-                                    <div class="apport-info">
-                                        <span class="apport-nom"><?= e($jeu['nom']) ?></span>
-                                        <span class="apport-auteur">Apporté par <?= e($noms[(int) $jeu['utilisateur_id']] ?? 'Compte indisponible') ?></span>
-                                    </div>
-                                    <span class="badge">Jeu</span>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
-                </section>
-                <?php endif; ?>
-
-                <?php if ((int) $evenement['afficher_materiel'] === 1): ?>
-                <section class="carte" aria-labelledby="titre-materiel">
-                    <div class="carte-entete">
-                        <div>
-                            <span class="etiquette">Derniers ajouts</span>
-                            <h2 id="titre-materiel">Matériel</h2>
-                        </div>
-                        <a class="lien" href="materiel.php?id=<?= $id ?>" aria-label="Voir tout le matériel">Tout voir <span aria-hidden="true">↗</span></a>
-                    </div>
-                    <?php if (!$materiels): ?>
-                        <p class="vide">Aucun matériel pour le moment. <a href="materiel.php?id=<?= $id ?>">Ajouter du matériel</a>.</p>
-                    <?php else: ?>
-                        <ul class="liste">
-                            <?php foreach ($materiels as $materiel): ?>
-                                <li class="apport">
-                                    <div class="apport-info">
-                                        <span class="apport-nom"><?= e($materiel['nom']) ?></span>
-                                        <span class="apport-auteur">Apporté par <?= e($noms[(int) $materiel['utilisateur_id']] ?? 'Compte indisponible') ?></span>
-                                    </div>
-                                    <span class="badge">Quantité : <?= (int) $materiel['quantite'] ?></span>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
-                </section>
-                <?php endif; ?>
+                <?php endforeach; ?>
             </div>
         </div>
     </main>

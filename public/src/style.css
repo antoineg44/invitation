@@ -125,6 +125,15 @@ ol.messages { margin: 0; padding: 0; list-style: none; }
 .page-secondaire textarea { resize: vertical; }
 .page-secondaire label.choix-formulaire { display: flex; align-items: center; gap: 8px; }
 .page-secondaire label.choix-formulaire input { width: auto; }
+.elements-liste { display: grid; gap: 12px; }
+.element-liste { display: flex; align-items: end; gap: 10px; }
+.element-liste label { flex: 1; min-width: 0; }
+.poignee-question { display: inline-block; margin-right: 10px; cursor: grab; font-weight: 700; }
+.poignee-question:active { cursor: grabbing; }
+.question-ordonnable.depot-avant { border-top: 4px solid var(--couleur-evenement, #235d43); }
+.question-ordonnable.depot-apres { border-bottom: 4px solid var(--couleur-evenement, #235d43); }
+.page-secondaire form.deplacer-question { display: flex; flex-wrap: wrap; margin-top: 12px; }
+.page-secondaire button:disabled { opacity: .5; cursor: not-allowed; }
 .page-secondaire button,
 .bouton-principal {
     display: inline-flex;

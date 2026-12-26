@@ -17,7 +17,7 @@ if (isset($_GET['formulaire'])) {
     }
 }
 $mode = $_GET['mode'] ?? 'repondre';
-if (!is_string($mode) || !in_array($mode, ['repondre', 'modifier', 'reponses'], true)) {
+if (!is_string($mode) || !in_array($mode, ['repondre', 'modifier', 'reponses', 'informations'], true)) {
     http_response_code(400);
     exit('Page invalide.');
 }
@@ -78,6 +78,21 @@ try {
     if (($mode === 'modifier' || $mode === 'reponses') && !$createur) {
         http_response_code(403);
         exit('Accès réservé à l’organisateur.');
+    }
+
+    $champInformations = null;
+    if ($mode === 'informations') {
+        $champId = $_GET['champ'] ?? null;
+        foreach ($champs as $champ) {
+            if (is_string($champId) && $champ['id'] === $champId && !empty($champ['afficher_apercu'])) {
+                $champInformations = $champ;
+                break;
+            }
+        }
+        if ($champInformations === null) {
+            http_response_code(404);
+            exit('Question introuvable ou non visible dans l’aperçu.');
+        }
     }
 
     if ($post) {
@@ -151,6 +166,11 @@ try {
                     array_splice($champs, $index, 1);
                 } else {
                     $libelle = is_string($_POST['libelle'] ?? null) ? trim($_POST['libelle']) : '';
+                    $titreApercuBrut = $_POST['titre_apercu'] ?? '';
+                    $titreApercu = is_string($titreApercuBrut) ? trim($titreApercuBrut) : '';
+                    if (!is_string($titreApercuBrut) || preg_match('/\A.{0,255}\z/us', $titreApercu) !== 1) {
+                        $erreurs[] = 'Le titre de la rubrique doit contenir au maximum 255 caractères.';
+                    }
                     $type = is_string($_POST['type'] ?? null) ? $_POST['type'] : '';
                     $optionsBrutes = is_string($_POST['options'] ?? null) ? trim($_POST['options']) : '';
                     $options = $optionsBrutes === '' ? [] : array_map('trim', preg_split('/\R/u', $optionsBrutes) ?: []);
@@ -170,7 +190,7 @@ try {
                     }
                     $edition = ['id' => $champId, 'libelle' => $libelle, 'type' => $type,
                         'obligatoire' => $type !== 'texte_libre' && isset($_POST['obligatoire']), 'options' => $options,
-                        'afficher_apercu' => isset($_POST['afficher_apercu'])];
+                        'afficher_apercu' => isset($_POST['afficher_apercu']), 'titre_apercu' => $titreApercu];
                     if (!$erreurs) {
                         $edition['id'] = $champId !== '' ? $champId : bin2hex(random_bytes(16));
                         if (!in_array($type, ['choix', 'choix_multiples'], true)) {
@@ -264,6 +284,32 @@ try {
     }
     $reponses = [];
     $noms = [];
+    if ($mode === 'informations' && $champInformations['type'] !== 'texte_libre') {
+        $requete = $baseInvitation->prepare(
+            'SELECT r.utilisateur_id, r.valeurs_json, v.structure_json
+             FROM invitation_formulaire_reponses r
+             JOIN invitation_formulaire_versions v ON v.id = r.version_id
+             JOIN (
+                 SELECT r2.utilisateur_id, MAX(r2.id) AS reponse_id
+                 FROM invitation_formulaire_reponses r2
+                 JOIN invitation_formulaire_versions v2 ON v2.id = r2.version_id
+                 WHERE v2.formulaire_id = :id GROUP BY r2.utilisateur_id
+             ) derniere ON derniere.reponse_id = r.id
+             ORDER BY r.id DESC'
+        );
+        $requete->execute(['id' => $formulaireId]);
+        $reponsesInformations = [];
+        foreach ($requete->fetchAll() as $reponse) {
+            $reponsesInformations[] = [
+                'utilisateur_id' => $reponse['utilisateur_id'],
+                'champs' => json_decode($reponse['structure_json'], true, 512, JSON_THROW_ON_ERROR),
+                'valeurs' => json_decode($reponse['valeurs_json'], true, 512, JSON_THROW_ON_ERROR),
+            ];
+        }
+        $carteInformations = preparerChampsApercu([$champInformations], $reponsesInformations)[0];
+        $reponses = $carteInformations['reponses'];
+        $noms = chargerNomsUtilisateurs($pdo, array_column($reponses, 'utilisateur_id'));
+    }
     if ($formulaire && $mode === 'reponses') {
         $requete = $baseInvitation->prepare(
             'SELECT r.utilisateur_id, r.valeurs_json, r.cree_le, v.structure_json
@@ -335,6 +381,7 @@ try {
                 <article class="element question-ordonnable" data-champ-id="<?= e($champ['id']) ?>">
                     <?php if (count($champs) > 1): ?><span class="poignee-question" draggable="true" aria-hidden="true" hidden>↕ Déplacer</span><?php endif; ?>
                     <strong><?= nl2br(e($champ['libelle'])) ?></strong> — <?= e($types[$champ['type']]) ?><?= $champ['obligatoire'] ? ' · obligatoire' : '' ?><?= !empty($champ['afficher_apercu']) ? ' · visible dans l’aperçu' : '' ?>
+                    <p class="aide">Titre de la rubrique : <?= e(titreChampApercu($champ)) ?></p>
                     <div class="actions"><a href="formulaires.php?id=<?= $id ?>&amp;formulaire=<?= $formulaireId ?>&amp;mode=modifier&amp;champ=<?= e($champ['id']) ?>#question">Modifier</a></div>
                     <?php if (count($champs) > 1): ?>
                     <form method="post" class="deplacer-question">
@@ -358,7 +405,11 @@ try {
             <p class="aide">Pour les choix, saisissez une option par ligne. Le texte libre est affiché sans demander de réponse : le réglage « obligatoire » est ignoré. Les réponses précédentes restent consultables après modification.</p>
             <form method="post">
                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>"><input type="hidden" name="action" value="champ"><input type="hidden" name="version" value="<?= (int) $version['id'] ?>"><input type="hidden" name="champ_id" value="<?= e($edition['id'] ?? '') ?>">
-                <label>Question ou texte libre <textarea name="libelle" rows="3" required><?= e($edition['libelle'] ?? '') ?></textarea></label>
+                <label>Question ou texte libre dans le formulaire <textarea name="libelle" rows="3" required><?= e($edition['libelle'] ?? '') ?></textarea></label>
+                <label>Titre de la rubrique (aperçu et Plus d’informations)
+                    <input type="text" name="titre_apercu" maxlength="255" value="<?= e($edition['titre_apercu'] ?? '') ?>">
+                </label>
+                <p class="aide">Si le titre est vide, la question est utilisée comme titre, ou « Information » pour un texte libre.</p>
                 <label>Type <select name="type"><?php foreach ($types as $cle => $libelle): ?><option value="<?= e($cle) ?>"<?= ($edition['type'] ?? 'texte') === $cle ? ' selected' : '' ?>><?= e($libelle) ?></option><?php endforeach; ?></select></label>
                 <label>Choix possibles <textarea name="options" rows="4"><?= e(implode("\n", $edition['options'] ?? [])) ?></textarea></label>
                 <label class="choix-formulaire"><input type="checkbox" name="obligatoire" value="1"<?= !empty($edition['obligatoire']) ? ' checked' : '' ?>> Réponse obligatoire</label>
@@ -366,6 +417,23 @@ try {
                 <p class="aide">Les réponses, y compris celles déjà enregistrées, seront visibles avec leur auteur par tous les utilisateurs ayant accès à l’événement.</p>
                 <button>Enregistrer la question</button>
             </form>
+        <?php elseif ($mode === 'informations'): ?>
+            <h3><?= nl2br(e(titreChampApercu($champInformations))) ?></h3>
+            <?php if ($champInformations['type'] === 'texte_libre'): ?>
+                <p><?= nl2br(e($champInformations['libelle'])) ?></p>
+            <?php else: ?>
+                <p class="aide">Toutes les réponses actuelles à cette question, de la plus récente à la plus ancienne.</p>
+                <p><a class="bouton-principal" href="formulaires.php?id=<?= $id ?>&amp;formulaire=<?= $formulaireId ?>#ma-reponse">Répondre ou modifier ma réponse</a></p>
+                <?php if (!$reponses): ?><p class="vide">Aucune réponse pour le moment.</p><?php endif; ?>
+                <?php foreach ($reponses as $reponse): ?>
+                    <article class="element<?= (int) $reponse['utilisateur_id'] === $utilisateurId ? ' reponse-personnelle' : '' ?>">
+                        <strong><?= e($noms[(int) $reponse['utilisateur_id']] ?? 'Compte indisponible') ?><?= (int) $reponse['utilisateur_id'] === $utilisateurId ? ' (vous)' : '' ?></strong>
+                        <?php if (is_array($reponse['valeur'])): ?>
+                            <ul><?php foreach ($reponse['valeur'] as $element): ?><li><?= e($element) ?></li><?php endforeach; ?></ul>
+                        <?php else: ?><p><?= nl2br(e($reponse['valeur'])) ?></p><?php endif; ?>
+                    </article>
+                <?php endforeach; ?>
+            <?php endif; ?>
         <?php elseif ($mode === 'reponses'): ?>
             <h3>Historique des réponses</h3>
             <p class="aide">Chaque enregistrement est conservé avec les questions qui étaient affichées.</p>
@@ -389,7 +457,7 @@ try {
             <?php if (array_filter($champs, static fn($champ) => !empty($champ['afficher_apercu']) && $champ['type'] !== 'texte_libre')): ?>
                 <p class="aide">Les réponses indiquées comme visibles dans l’aperçu sont affichées avec votre nom à tous les utilisateurs ayant accès à l’événement.</p>
             <?php endif; ?>
-            <form method="post">
+            <form method="post" id="ma-reponse">
                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>"><input type="hidden" name="action" value="repondre"><input type="hidden" name="version" value="<?= (int) $version['id'] ?>">
                 <?php foreach ($champs as $champ): $valeur = $valeurs[$champ['id']] ?? (in_array($champ['type'], ['choix_multiples', 'liste'], true) ? [] : ''); $nomChamp = 'valeurs[' . $champ['id'] . ']'; ?>
                     <?php if (!empty($champ['afficher_apercu']) && $champ['type'] !== 'texte_libre'): ?><p class="aide">Réponse visible dans l’aperçu de l’événement.</p><?php endif; ?>
